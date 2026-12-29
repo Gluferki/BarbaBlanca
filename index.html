@@ -4,6 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BARBA BLANCA · Men Shop — Gestión Local & Reservas</title>
+  <meta name="description" content="BARBA BLANCA · Men Shop — Reservas online, Tarjeta VIP 3D de 8 sellos y gestión integral de barbería." />
+  <meta name="theme-color" content="#0F4C64" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Barba Blanca" />
+  <link id="pwa-manifest-link" rel="manifest" />
+  <link id="pwa-favicon-link" rel="icon" type="image/png" />
+  <link id="pwa-apple-icon-link" rel="apple-touch-icon" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -174,6 +183,13 @@
           class="hidden relative p-2 sm:p-2.5 rounded-xl bg-slate-950/35 hover:bg-slate-950/55 border border-cyan-300/25 text-white transition">
           <i data-lucide="bell" class="w-4 h-4 sm:w-5 sm:h-5"></i>
           <span id="notif-badge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-extrabold items-center justify-center shadow">0</span>
+        </button>
+
+        <!-- Install as WebApp (PWA) Button -->
+        <button id="header-install-btn" onclick="app.triggerPwaInstall()" title="Instalar Barba Blanca como App en tu celular o PC"
+          class="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-black transition shadow">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span id="header-install-label" class="hidden sm:inline">Instalar App</span>
         </button>
 
         <!-- Role-Based Interactive Guided Tour Button -->
@@ -1570,12 +1586,24 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         originSuperAdmin: false
       },
 
+      pwa: {
+        deferredPrompt: null,
+        isStandalone: false,
+        platform: 'desktop', // 'ios' | 'android' | 'desktop'
+        icon192: '',
+        icon512: '',
+        manifestBlobUrl: '',
+        swRegistered: false,
+        hasExternalManifest: false
+      },
+
       init() {
         if (!this.isSimChild) {
           this.demoMode = sessionStorage.getItem(DEMO_SESSION_KEY) === '1';
         }
         this.loadData();
         this.initTheme();
+        this.initPwaSupport();
         if (this.demoMode && !this.session && !this.isSimChild) {
           this.session = { type: 'ADMIN', role: 'SUPERADMIN', username: 'superadmin' };
         }
@@ -1904,342 +1932,479 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         }
       },
 
-      handleCloudBadgeClick() {
-        if (this.isSuperAdmin()) {
-          this.openCloudSetupModal();
-        } else {
-          const msg = this.cloud.status === 'ONLINE'
-            ? `☁️ Conectado en tiempo real a Supabase (${this.cloud.lastSync || 'activo'})`
-            : '💾 Operando en almacenamiento local seguro de este dispositivo';
-          this.toast(msg, 'info');
+      // =======================================================================
+      // PWA INSTALLABLE WEBAPP ENGINE (ANDROID, iOS & DESKTOP)
+      // =======================================================================
+      detectDevicePlatform() {
+        const ua = navigator.userAgent || '';
+        const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        if (isIOS) return 'ios';
+        if (/Android/i.test(ua)) return 'android';
+        return 'desktop';
+      },
+
+      generatePwaAppIconDataUrl(size = 512) {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const s = this.data?.settings || {};
+        const shopName = (s.shopName || 'BARBA BLANCA').toUpperCase();
+        const pal = this.demoMode
+          ? this.getActiveDemoPalette()
+          : { primary: '#0F4C64', primaryDark: '#071620', accent: '#F39A00' };
+
+        // Background gradient
+        const grad = ctx.createLinearGradient(0, 0, size, size);
+        grad.addColorStop(0, pal.primary);
+        grad.addColorStop(1, pal.primaryDark);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+
+        // Subtle hexagonal accent rings
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+        ctx.lineWidth = Math.max(2, size * 0.008);
+        const step = size * 0.22;
+        for (let y = 0; y <= size + step; y += step) {
+          for (let x = 0; x <= size + step; x += step) {
+            ctx.beginPath();
+            ctx.arc(x, y, size * 0.08, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+
+        // Golden inner border frame
+        const pad = size * 0.06;
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = Math.max(4, size * 0.024);
+        ctx.strokeRect(pad, pad, size - pad * 2, size - pad * 2);
+
+        // Crossed Golden Barber Shears
+        const cx = size * 0.5;
+        const cy = size * 0.43;
+        ctx.save();
+        ctx.strokeStyle = '#05080B';
+        ctx.lineWidth = size * 0.055;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx - size * 0.25, cy - size * 0.20);
+        ctx.lineTo(cx + size * 0.25, cy + size * 0.18);
+        ctx.moveTo(cx + size * 0.25, cy - size * 0.20);
+        ctx.lineTo(cx - size * 0.25, cy + size * 0.18);
+        ctx.stroke();
+
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = size * 0.032;
+        ctx.beginPath();
+        ctx.moveTo(cx - size * 0.25, cy - size * 0.20);
+        ctx.lineTo(cx + size * 0.25, cy + size * 0.18);
+        ctx.moveTo(cx + size * 0.25, cy - size * 0.20);
+        ctx.lineTo(cx - size * 0.25, cy + size * 0.18);
+        ctx.stroke();
+
+        // Shear finger rings
+        ctx.fillStyle = pal.primary;
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = size * 0.022;
+        [[-0.25, -0.20], [0.25, -0.20]].forEach(([dx, dy]) => {
+          ctx.beginPath();
+          ctx.arc(cx + size * dx, cy + size * dy, size * 0.055, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+
+        // Whitebeard Emblem Center Crest
+        ctx.fillStyle = '#FFFFFF';
+        ctx.strokeStyle = '#05080B';
+        ctx.lineWidth = size * 0.02;
+        ctx.beginPath();
+        ctx.arc(cx, cy - size * 0.03, size * 0.155, Math.PI, 0, false);
+        ctx.lineTo(cx + size * 0.125, cy + size * 0.125);
+        ctx.quadraticCurveTo(cx, cy + size * 0.17, cx - size * 0.125, cy + size * 0.125);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Iconic upward crescent mustache
+        ctx.beginPath();
+        ctx.moveTo(cx - size * 0.24, cy - size * 0.02);
+        ctx.quadraticCurveTo(cx - size * 0.12, cy + size * 0.10, cx, cy + size * 0.06);
+        ctx.quadraticCurveTo(cx + size * 0.12, cy + size * 0.10, cx + size * 0.24, cy - size * 0.02);
+        ctx.quadraticCurveTo(cx + size * 0.14, cy + size * 0.16, cx, cy + size * 0.125);
+        ctx.quadraticCurveTo(cx - size * 0.14, cy + size * 0.16, cx - size * 0.24, cy - size * 0.02);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Eyes & nose
+        ctx.fillStyle = '#05080B';
+        ctx.beginPath();
+        ctx.ellipse(cx - size * 0.06, cy - size * 0.03, size * 0.035, size * 0.024, 0.35, 0, Math.PI * 2);
+        ctx.ellipse(cx + size * 0.06, cy - size * 0.03, size * 0.035, size * 0.024, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Bottom Brand Ribbon Badge
+        const barY = size * 0.72;
+        const barH = size * 0.155;
+        ctx.fillStyle = pal.accent;
+        ctx.fillRect(pad + size * 0.02, barY, size - (pad + size * 0.02) * 2, barH);
+        ctx.fillStyle = '#05080B';
+        ctx.font = `900 ${Math.round(size * 0.095)}px "Bebas Neue", "Oswald", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(shopName.slice(0, 15), cx, barY + barH * 0.54);
+
+        return canvas.toDataURL('image/png');
+      },
+
+      buildManifestObject(useRelativeIcons = false) {
+        const s = this.data?.settings || {};
+        const shopName = s.shopName || 'BARBA BLANCA';
+        const tagline = s.shopTagline || 'MEN SHOP';
+        const pal = this.demoMode
+          ? this.getActiveDemoPalette()
+          : { primary: '#0F4C64', primaryDark: '#071620' };
+        const startUrl = useRelativeIcons
+          ? './'
+          : (window.location.protocol.startsWith('http')
+              ? `${window.location.origin}${window.location.pathname}`
+              : './');
+
+        return {
+          name: `${shopName} · ${tagline}`,
+          short_name: shopName.slice(0, 14),
+          description: `${shopName} — Reservas online, Tarjeta VIP 3D de 8 sellos y administración de barbería.`,
+          start_url: startUrl,
+          scope: useRelativeIcons ? './' : startUrl,
+          display: 'standalone',
+          orientation: 'portrait-primary',
+          background_color: pal.primaryDark || '#071620',
+          theme_color: pal.primary || '#0F4C64',
+          lang: 'es-CO',
+          icons: useRelativeIcons
+            ? [
+                { src: './icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+                { src: './icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+              ]
+            : [
+                { src: this.pwa.icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+                { src: this.pwa.icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+              ]
+        };
+      },
+
+      buildServiceWorkerSource() {
+        return `// Service Worker oficial · BARBA BLANCA PWA (Network-First + Bypass Supabase)
+const CACHE_NAME = 'barbablanca-pwa-v1';
+const CORE_ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(CORE_ASSETS).catch(() => {}))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = req.url || '';
+  // Nunca cachear Supabase para que citas, caja y notificaciones sean 100% tiempo real
+  if (url.includes('supabase.co')) return;
+
+  event.respondWith(
+    fetch(req)
+      .then((res) => {
+        if (res && res.ok && url.startsWith(self.location.origin)) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
+  );
+});
+`;
+      },
+
+      applyPwaIconsToHead(icon192, icon512) {
+        this.pwa.icon192 = icon192;
+        this.pwa.icon512 = icon512;
+        const fav = document.getElementById('pwa-favicon-link');
+        const apple = document.getElementById('pwa-apple-icon-link');
+        if (fav) fav.href = icon192;
+        if (apple) apple.href = icon512;
+
+        if (!this.pwa.hasExternalManifest) {
+          const manLink = document.getElementById('pwa-manifest-link');
+          if (manLink) {
+            if (this.pwa.manifestBlobUrl) {
+              try { URL.revokeObjectURL(this.pwa.manifestBlobUrl); } catch (e) {}
+            }
+            const manifestObj = this.buildManifestObject(false);
+            const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+            this.pwa.manifestBlobUrl = URL.createObjectURL(blob);
+            manLink.href = this.pwa.manifestBlobUrl;
+          }
         }
       },
 
-      async initSupabaseCloud(forceRetry = false) {
-        if (this.isSimChild || this.demoMode) return;
-        const cfg = this.getSupabaseCredentials();
-        if (!cfg.url || !cfg.anonKey) {
-          this.stopCloudPolling();
-          this.cloud.client = null;
-          this.cloud.status = 'LOCAL';
-          this.cloud.errorMsg = '';
-          this.cloud.rawDiag = '';
-          this.refreshCloudHeaderBadge();
-          return;
-        }
-
-        const keySig = `${cfg.url}|${cfg.anonKey.slice(0, 18)}|${cfg.anonKey.slice(-6)}`;
-        if (!forceRetry && sessionStorage.getItem('bb_rejected_sb_sig') === keySig) {
-          this.stopCloudPolling();
-          this.cloud.client = null;
-          this.cloud.status = 'KEY_ERROR';
-          this.cloud.errorMsg = `La Clave API no coincide con el proyecto "${cfg.projectRef || cfg.url}".`;
-          this.refreshCloudHeaderBadge();
-          return;
-        }
-
+      refreshPwaManifestAndIcons() {
         try {
-          this.cloud.status = 'CONNECTING';
-          this.cloud.errorMsg = '';
-          this.cloud.rawDiag = '';
-          this.refreshCloudHeaderBadge();
+          const customLogo = this.data?.settings?.customLogoIcon || this.data?.settings?.customLogoFull;
+          const fallback192 = this.generatePwaAppIconDataUrl(192);
+          const fallback512 = this.generatePwaAppIconDataUrl(512);
+          this.applyPwaIconsToHead(fallback192, fallback512);
 
-          if (this.cloud.channel && this.cloud.client) {
-            try { await this.cloud.client.removeChannel(this.cloud.channel); } catch (e) {}
-          }
-          this.cloud.client = null;
-          this.cloud.channel = null;
-          this.stopCloudPolling();
-
-          // 1. Lectura directa por REST API (100% compatible con sb_publishable_... y Legacy eyJ...)
-          const readUrl = `${cfg.url}/rest/v1/barbablanca_cloud?select=payload,updated_at&id=eq.${encodeURIComponent(cfg.rowId)}`;
-          const readRes = await this.supabaseRestFetch(readUrl, {
-            method: 'GET',
-            headers: this.buildSupabaseHeaders(cfg.anonKey)
-          }, 8000);
-
-          if (!readRes.ok) {
-            throw {
-              httpStatus: readRes.status,
-              code: readRes.json?.code || '',
-              message: readRes.json?.message || readRes.json?.error_description || readRes.json?.hint || readRes.rawText || `HTTP ${readRes.status}`
-            };
-          }
-
-          sessionStorage.removeItem('bb_rejected_sb_sig');
-          const row = Array.isArray(readRes.json) ? readRes.json[0] : readRes.json;
-
-          if (row && row.payload && Object.keys(row.payload).length > 0) {
-            const cleanPayload = Object.assign({}, row.payload);
-            delete cleanPayload._metaSync;
-            ensureDataIntegrity(cleanPayload);
-            this.data = cleanPayload;
-            this.cloud.lastRemoteUpdatedAt = row.updated_at || '';
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
-          } else {
-            // Primera vez en Supabase: sube toda la contabilidad precargada de Barba Blanca 2026
-            const initStamp = `${this.cloud.deviceId}_${Date.now()}`;
-            this.cloud.lastSentStamp = initStamp;
-            const upUrl = `${cfg.url}/rest/v1/barbablanca_cloud?on_conflict=id`;
-            const upRes = await this.supabaseRestFetch(upUrl, {
-              method: 'POST',
-              headers: this.buildSupabaseHeaders(cfg.anonKey, {
-                'Content-Type': 'application/json',
-                Prefer: 'resolution=merge-duplicates,return=representation'
-              }),
-              body: JSON.stringify({
-                id: cfg.rowId,
-                payload: Object.assign({}, this.data, { _metaSync: { stamp: initStamp, msg: 'Carga inicial Barba Blanca 2026' } }),
-                updated_at: new Date().toISOString()
-              })
-            }, 9000);
-
-            if (!upRes.ok) {
-              throw {
-                httpStatus: upRes.status,
-                code: upRes.json?.code || '',
-                message: upRes.json?.message || upRes.json?.hint || upRes.rawText || `HTTP ${upRes.status} al guardar datos iniciales`
+          if (customLogo) {
+            const img = new Image();
+            img.onload = () => {
+              const makeFramed = (sz) => {
+                const c = document.createElement('canvas');
+                c.width = sz; c.height = sz;
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = '#0F4C64';
+                ctx.fillRect(0, 0, sz, sz);
+                const pad = Math.round(sz * 0.08);
+                ctx.drawImage(img, pad, pad, sz - pad * 2, sz - pad * 2);
+                return c.toDataURL('image/png');
               };
-            }
-            const upRow = Array.isArray(upRes.json) ? upRes.json[0] : upRes.json;
-            this.cloud.lastRemoteUpdatedAt = upRow?.updated_at || new Date().toISOString();
+              this.applyPwaIconsToHead(makeFramed(192), makeFramed(512));
+            };
+            img.src = customLogo;
           }
-
-          // 2. Activar sincronización automática continua + Realtime opcional
-          this.cloud.status = 'ONLINE';
-          this.cloud.lastSync = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
-          this.cloud.rawDiag = `HTTP 200 OK · Proyecto ${cfg.projectRef} conectado y sincronizado.`;
-          this.startCloudPolling();
-
-          if (window.supabase && typeof window.supabase.createClient === 'function') {
-            try {
-              const rtClient = window.supabase.createClient(cfg.url, cfg.anonKey, {
-                auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
-              });
-              this.cloud.client = rtClient;
-              this.cloud.channel = rtClient
-                .channel('bb_realtime_' + cfg.rowId)
-                .on(
-                  'postgres_changes',
-                  { event: '*', schema: 'public', table: 'barbablanca_cloud', filter: `id=eq.${cfg.rowId}` },
-                  (payload) => {
-                    if (this.demoMode) return;
-                    const incoming = payload?.new?.payload;
-                    if (!incoming || typeof incoming !== 'object') return;
-                    const stamp = incoming._metaSync?.stamp || '';
-                    if (stamp && stamp === this.cloud.lastSentStamp) return;
-
-                    this.cloud.lastRemoteUpdatedAt = payload?.new?.updated_at || this.cloud.lastRemoteUpdatedAt;
-                    const liveMsg = incoming._metaSync?.msg || '';
-                    const clean = Object.assign({}, incoming);
-                    delete clean._metaSync;
-                    ensureDataIntegrity(clean);
-                    this.data = clean;
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
-                    this.cloud.lastSync = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
-                    this.updateHeaderBadges();
-
-                    const activeTag = document.activeElement?.tagName || '';
-                    const isTyping = ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag);
-                    if (!isTyping) this.render();
-                    if (liveMsg) this.toast(`☁️ ${liveMsg}`, 'info');
-                  }
-                )
-                .subscribe();
-            } catch (rtErr) {
-              this.cloud.channel = null;
-            }
-          }
-
-          this.render();
-        } catch (err) {
-          this.stopCloudPolling();
-          this.cloud.client = null;
-          this.cloud.channel = null;
-          const httpStatus = Number(err?.httpStatus || err?.status || 0);
-          const rawMsg = String(err?.message || err?.error_description || '');
-          const errCode = String(err?.code || '');
-          const lowerMsg = rawMsg.toLowerCase();
-          this.cloud.rawDiag = `HTTP ${httpStatus || 'RED'} · Code: ${errCode || 'N/A'} · ${rawMsg || 'Sin respuesta del servidor'}`;
-
-          if (errCode === '42501' || httpStatus === 403 || lowerMsg.includes('permission denied') || lowerMsg.includes('row-level security')) {
-            sessionStorage.removeItem('bb_rejected_sb_sig');
-            this.cloud.status = 'ERROR';
-            this.cloud.errorMsg = `¡Tus llaves y URL están 100% CORRECTAS! Solo falta otorgar permisos (GRANT) a la tabla public.barbablanca_cloud. Pulsa "Copiar Código SQL" abajo, pégalo en el SQL Editor de Supabase y dale Run.`;
-          } else if (httpStatus === 404 || errCode === '42P01' || errCode === 'PGRST205' || lowerMsg.includes('schema cache') || lowerMsg.includes('does not exist')) {
-            sessionStorage.removeItem('bb_rejected_sb_sig');
-            this.cloud.status = 'ERROR';
-            this.cloud.errorMsg = `¡Tus llaves son válidas, pero la tabla public.barbablanca_cloud no aparece en "${cfg.projectRef}"! Copia el Código SQL (Paso 1), pégalo en el SQL Editor de ese proyecto y pulsa Run.`;
-          } else if (httpStatus === 401 || lowerMsg.includes('invalid api key') || lowerMsg.includes('apikey') || lowerMsg.includes('jwt') || errCode === 'PGRST301') {
-            sessionStorage.setItem('bb_rejected_sb_sig', keySig);
-            this.cloud.status = 'KEY_ERROR';
-            this.cloud.errorMsg = `Supabase rechazó la Clave API (HTTP ${httpStatus || 401}) para "${cfg.projectRef || cfg.url}". Copia la Publishable Key o la clave Legacy "anon public" (eyJ...) desde Settings → API Keys del MISMO proyecto BarbaBlanca.`;
-          } else if (err?.name === 'AbortError' || rawMsg === 'TIMEOUT_SUPABASE') {
-            this.cloud.status = 'ERROR';
-            this.cloud.errorMsg = 'Tiempo de espera agotado (8s) al contactar a Supabase. Verifica tu conexión a internet.';
-          } else if (httpStatus === 0 || lowerMsg.includes('failed to fetch') || lowerMsg.includes('networkerror')) {
-            this.cloud.status = 'ERROR';
-            this.cloud.errorMsg = 'El navegador o esta ventana bloqueó la salida de red hacia Supabase. Prueba abriendo tu link publicado en GitHub Pages o revisa que la URL no tenga errores.';
-          } else {
-            this.cloud.status = 'ERROR';
-            this.cloud.errorMsg = `Error de conexión: ${this.cloud.rawDiag}`;
-          }
-          this.refreshCloudHeaderBadge();
-        }
+        } catch (e) {}
       },
 
-      async pushCloudState(broadcastMsg = '') {
-        if (this.cloud.status !== 'ONLINE' || this.demoMode) return;
-        const cfg = this.getSupabaseCredentials();
-        if (!cfg.url || !cfg.anonKey) return;
-        const stamp = `${this.cloud.deviceId}_${Date.now()}`;
-        this.cloud.lastSentStamp = stamp;
-        try {
-          const upUrl = `${cfg.url}/rest/v1/barbablanca_cloud?on_conflict=id`;
-          const upRes = await this.supabaseRestFetch(upUrl, {
-            method: 'POST',
-            headers: this.buildSupabaseHeaders(cfg.anonKey, {
-              'Content-Type': 'application/json',
-              Prefer: 'resolution=merge-duplicates,return=representation'
-            }),
-            body: JSON.stringify({
-              id: cfg.rowId,
-              payload: Object.assign({}, this.data, { _metaSync: { stamp, msg: broadcastMsg || '' } }),
-              updated_at: new Date().toISOString()
+      initPwaSupport() {
+        if (this.isSimChild) return;
+        this.pwa.platform = this.detectDevicePlatform();
+        this.pwa.isStandalone = Boolean(
+          window.matchMedia?.('(display-mode: standalone)')?.matches ||
+          window.navigator?.standalone === true
+        );
+        this.refreshPwaManifestAndIcons();
+
+        window.addEventListener('beforeinstallprompt', (ev) => {
+          ev.preventDefault();
+          this.pwa.deferredPrompt = ev;
+          this.refreshPwaHeaderButton();
+        });
+
+        window.addEventListener('appinstalled', () => {
+          this.pwa.deferredPrompt = null;
+          this.pwa.isStandalone = true;
+          this.refreshPwaHeaderButton();
+          this.toast('🎉 ¡BARBA BLANCA instalada como App en tu dispositivo!', 'success');
+        });
+
+        // En hosting real (GitHub Pages / Netlify / Vercel), detecta manifest.json y registra sw.js si fueron subidos
+        const host = window.location.hostname || '';
+        const isLiveHost = window.location.protocol === 'https:' &&
+          (host.endsWith('github.io') || host.endsWith('netlify.app') || host.endsWith('vercel.app'));
+        if (isLiveHost) {
+          fetch('./manifest.json', { method: 'HEAD' })
+            .then((res) => {
+              if (res.ok) {
+                this.pwa.hasExternalManifest = true;
+                const manLink = document.getElementById('pwa-manifest-link');
+                if (manLink) manLink.href = './manifest.json';
+              }
             })
-          }, 9000);
-          if (!upRes.ok) {
-            throw { httpStatus: upRes.status, message: upRes.json?.message || upRes.rawText || `HTTP ${upRes.status}` };
+            .catch(() => {});
+
+          if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js')
+              .then(() => { this.pwa.swRegistered = true; })
+              .catch(() => {});
           }
-          const upRow = Array.isArray(upRes.json) ? upRes.json[0] : upRes.json;
-          if (upRow?.updated_at) this.cloud.lastRemoteUpdatedAt = upRow.updated_at;
-          this.cloud.status = 'ONLINE';
-          this.cloud.lastSync = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
-          this.refreshCloudHeaderBadge();
-        } catch (err) {
-          this.cloud.status = 'ERROR';
-          this.cloud.rawDiag = `HTTP ${err?.httpStatus || 'RED'} · ${err?.message || 'Error guardando en nube'}`;
-          this.cloud.errorMsg = 'Sincronización pausada temporalmente (tus datos siguen seguros en Modo Local).';
-          this.refreshCloudHeaderBadge();
+        }
+        this.refreshPwaHeaderButton();
+      },
+
+      refreshPwaHeaderButton() {
+        const btn = document.getElementById('header-install-btn');
+        const lbl = document.getElementById('header-install-label');
+        if (!btn) return;
+        const hide = this.isSimChild || this.pwa.isStandalone;
+        btn.classList.toggle('hidden', hide);
+        btn.classList.toggle('flex', !hide);
+        if (lbl) {
+          lbl.textContent = this.pwa.deferredPrompt ? 'Instalar 1-Clic' : 'Instalar App';
         }
       },
 
-      copyTextSafe(text, okMsg = 'Copiado al portapapeles ✓') {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.focus();
-        ta.select();
-        try {
-          document.execCommand('copy');
-          this.toast(okMsg, 'success');
-        } catch (e) {
-          this.toast('Selecciona el texto y cópialo con Ctrl+C', 'warning');
+      async triggerPwaInstall() {
+        if (this.pwa.deferredPrompt) {
+          try {
+            this.pwa.deferredPrompt.prompt();
+            const choice = await this.pwa.deferredPrompt.userChoice;
+            if (choice?.outcome === 'accepted') {
+              this.pwa.deferredPrompt = null;
+              this.toast('⏳ Instalando acceso directo en tu dispositivo...', 'success');
+              this.refreshPwaHeaderButton();
+              return;
+            }
+          } catch (e) {}
         }
-        document.body.removeChild(ta);
+        this.openPwaInstallModal();
       },
 
-      copySupabaseSQL() {
-        this.copyTextSafe(SUPABASE_SETUP_SQL, '📋 Código SQL copiado · Pégalo en SQL Editor de Supabase y dale Run');
+      getLiveShareUrl() {
+        if (window.location.protocol.startsWith('http') && !window.location.hostname.includes('googleusercontent')) {
+          return `${window.location.origin}${window.location.pathname}`;
+        }
+        return 'https://gluferki.github.io/Barbablanca/';
       },
 
-      copyCloudDiagnostic() {
-        const cfg = this.getSupabaseCredentials();
-        this.copyTextSafe(
-          `Estado: ${this.cloud.status}\nProyecto URL: ${cfg.url}\nClave inicio: ${(cfg.anonKey || '').slice(0, 18)}... (len ${String(cfg.anonKey || '').length})\nDiagnóstico: ${this.cloud.rawDiag || this.cloud.errorMsg}`,
-          '📋 Diagnóstico copiado · Pégalo en el chat con Deni'
-        );
+      shareAppInstallLinkWhatsApp(target = 'CLIENT') {
+        const shop = this.data?.settings?.shopName || 'BARBA BLANCA';
+        const url = this.getLiveShareUrl();
+        const msg = target === 'TEAM'
+          ? `💈 *EQUIPO ${shop}* — Aquí tienes el acceso oficial de nuestra App:\n👉 ${url}\n\n📲 *Cómo instalarla en tu celular:*\n• *Android (Chrome):* Abre el link → 3 punticos (⋮) arriba → *Instalar aplicación / Añadir a pantalla de inicio*.\n• *iPhone (Safari):* Abre el link → botón *Compartir (⬆️)* → *Agregar a inicio*.\n\nLuego toca *Acceso Equipo* con tu usuario y PIN.`
+          : `💈 *${shop} · MEN SHOP* — ¡Ya tenemos App propia!\nReserva tu turno, mira tus sellos VIP (8 sellos = 1 servicio gratis) y ofertas aquí:\n👉 ${url}\n\n📲 Ábrela y dale *"Añadir a pantalla de inicio"* para tener tu Tarjeta VIP siempre a la mano.`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
       },
 
-      copyVerifiedPairForDeni() {
-        const cfg = this.getSupabaseCredentials();
-        this.copyTextSafe(
-          `Project URL: ${cfg.url}\nPublishable / Anon Key: ${cfg.anonKey}`,
-          '📋 Llaves copiadas · Pégalas en el chat con Deni para dejarlas fijas en index.html'
-        );
+      downloadPwaHelperFile(kind) {
+        const a = document.createElement('a');
+        if (kind === 'manifest') {
+          const blob = new Blob([JSON.stringify(this.buildManifestObject(true), null, 2)], { type: 'application/json' });
+          a.href = URL.createObjectURL(blob);
+          a.download = 'manifest.json';
+          a.click();
+          this.toast('📦 Descargado manifest.json', 'success');
+        } else if (kind === 'sw') {
+          const blob = new Blob([this.buildServiceWorkerSource()], { type: 'application/javascript' });
+          a.href = URL.createObjectURL(blob);
+          a.download = 'sw.js';
+          a.click();
+          this.toast('📦 Descargado sw.js', 'success');
+        } else if (kind === 'icon192' || kind === 'icon512') {
+          const sz = kind === 'icon192' ? 192 : 512;
+          const dataUrl = kind === 'icon192'
+            ? (this.pwa.icon192 || this.generatePwaAppIconDataUrl(192))
+            : (this.pwa.icon512 || this.generatePwaAppIconDataUrl(512));
+          a.href = dataUrl;
+          a.download = `icon-${sz}.png`;
+          a.click();
+          this.toast(`🖼️ Descargado icon-${sz}.png`, 'success');
+        }
       },
 
-      openCloudSetupModal() {
-        if (!this.isSuperAdmin()) return;
-        const cfg = this.getSupabaseCredentials();
-        const statusBoxClass = this.cloud.status === 'ONLINE'
-          ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
-          : this.cloud.status === 'KEY_ERROR'
-            ? 'bg-red-500/15 border-red-500/40 text-red-600 dark:text-red-300'
-            : 'bg-amber-400/15 border-amber-400/40 text-amber-700 dark:text-amber-300';
-
-        const statusTitle = this.cloud.status === 'ONLINE'
-          ? `☁️ CONECTADO EN VIVO (Última sincr: ${this.cloud.lastSync})`
-          : this.cloud.status === 'KEY_ERROR'
-            ? `🔑 CLAVE API RECHAZADA: ${this.escape(this.cloud.errorMsg)}`
-            : this.cloud.status === 'ERROR'
-              ? `⚠️ DIAGNÓSTICO DE CONEXIÓN: ${this.escape(this.cloud.errorMsg)}`
-              : '💾 MODO LOCAL ACTIVO (Sin errores · Todo se guarda en este equipo)';
+      openPwaInstallModal() {
+        const s = this.data?.settings || {};
+        const plat = this.pwa.platform;
+        const shareUrl = this.getLiveShareUrl();
+        const isSA = this.isSuperAdmin();
+        const hasNativePrompt = Boolean(this.pwa.deferredPrompt);
+        const iconPreview = this.pwa.icon192 || this.generatePwaAppIconDataUrl(192);
 
         this.openModal(`
           <div class="space-y-4 text-xs">
             <div class="flex items-center justify-between border-b border-slate-200 dark:border-bb-darkBorder pb-3">
-              <div>
-                <span class="px-2 py-0.5 rounded bg-emerald-400 text-slate-950 font-black text-[10px]">INSTALACIÓN NUBE EN TIEMPO REAL</span>
-                <h3 class="font-display text-2xl sm:text-3xl leading-none mt-1">☁️ CONECTAR SUPABASE + GITHUB</h3>
+              <div class="flex items-center gap-3">
+                <img src="${iconPreview}" alt="Ícono App" class="w-12 h-12 rounded-2xl border-2 border-amber-400 shadow shrink-0" />
+                <div>
+                  <span class="px-2 py-0.5 rounded bg-emerald-400 text-slate-950 font-black text-[10px]">WEBAPP INSTALABLE (PWA)</span>
+                  <h3 class="font-display text-2xl sm:text-3xl leading-none mt-1">INSTALAR ${this.escape(s.shopName || 'BARBA BLANCA')}</h3>
+                </div>
               </div>
               <button onclick="app.closeModal()" class="p-1 text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
 
-            <div class="p-3.5 rounded-2xl border ${statusBoxClass} font-bold space-y-2">
-              <div>${statusTitle}</div>
-              ${this.cloud.rawDiag ? `<div class="p-2 rounded-xl bg-slate-950/60 text-cyan-200 font-mono text-[10px] break-all">Respuesta exacta: ${this.escape(this.cloud.rawDiag)}</div>` : ''}
-              ${cfg.projectRef ? `<div class="text-[11px] opacity-90">ID Proyecto en URL: <code class="px-1.5 py-0.5 rounded bg-slate-950/30 font-mono">${this.escape(cfg.projectRef)}</code></div>` : ''}
-              <div class="flex flex-wrap gap-2 pt-0.5">
-                ${this.cloud.status === 'ONLINE' ? `
-                  <button type="button" onclick="app.copyVerifiedPairForDeni()" class="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-black text-[11px]">
-                    📋 Copiar llaves verificadas
-                  </button>
-                ` : `
-                  <button type="button" onclick="app.copyCloudDiagnostic()" class="px-3 py-1.5 rounded-xl bg-slate-900 text-amber-300 border border-amber-400/50 font-black text-[11px]">
-                    📋 Copiar Diagnóstico para Deni
-                  </button>
-                `}
+            ${this.pwa.isStandalone ? `
+              <div class="p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-600 dark:text-emerald-300 font-black">
+                ✓ ¡Ya estás usando ${this.escape(s.shopName || 'BARBA BLANCA')} instalada en modo App!
+              </div>
+            ` : hasNativePrompt ? `
+              <button type="button" onclick="app.closeModal(); app.triggerPwaInstall();"
+                class="w-full py-3.5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-sm shadow-lg transition">
+                ⚡ Instalar App Ahora en 1 Clic
+              </button>
+            ` : ''}
+
+            <!-- Step-by-step instructions by device -->
+            <div class="space-y-2.5">
+              <div class="p-3.5 rounded-2xl border ${plat === 'android' ? 'bg-emerald-500/10 border-emerald-400' : 'bg-slate-50 dark:bg-bb-darkBg/70 border-slate-200 dark:border-bb-darkBorder'} space-y-1">
+                <div class="font-black text-sm flex items-center justify-between">
+                  <span>🤖 Android (Google Chrome / Samsung)</span>
+                  ${plat === 'android' ? `<span class="text-[10px] px-2 py-0.5 rounded bg-emerald-400 text-slate-950">Tu dispositivo</span>` : ''}
+                </div>
+                <ol class="list-decimal pl-4 space-y-0.5 text-slate-600 dark:text-slate-300 leading-relaxed">
+                  <li>Abre el link oficial en <strong>Google Chrome</strong>.</li>
+                  <li>Toca el menú de los <strong>3 punticos (⋮)</strong> arriba a la derecha.</li>
+                  <li>Pulsa <strong>"Instalar aplicación"</strong> o <strong>"Añadir a pantalla de inicio"</strong> y confirma <strong>Instalar</strong>.</li>
+                </ol>
+              </div>
+
+              <div class="p-3.5 rounded-2xl border ${plat === 'ios' ? 'bg-amber-400/15 border-amber-400' : 'bg-slate-50 dark:bg-bb-darkBg/70 border-slate-200 dark:border-bb-darkBorder'} space-y-1">
+                <div class="font-black text-sm flex items-center justify-between">
+                  <span>🍎 iPhone / iPad (Safari)</span>
+                  ${plat === 'ios' ? `<span class="text-[10px] px-2 py-0.5 rounded bg-amber-400 text-slate-950">Tu dispositivo</span>` : ''}
+                </div>
+                <ol class="list-decimal pl-4 space-y-0.5 text-slate-600 dark:text-slate-300 leading-relaxed">
+                  <li>Abre la página en <strong>Safari</strong> (el navegador de la brújula).</li>
+                  <li>Toca el botón <strong>Compartir (⬆️)</strong> en la parte inferior de la pantalla.</li>
+                  <li>Baja y toca <strong>"Agregar a inicio" (+)</strong> → <strong>Agregar</strong>.</li>
+                </ol>
+              </div>
+
+              <div class="p-3.5 rounded-2xl border ${plat === 'desktop' ? 'bg-sky-500/10 border-sky-400' : 'bg-slate-50 dark:bg-bb-darkBg/70 border-slate-200 dark:border-bb-darkBorder'} space-y-1">
+                <div class="font-black text-sm flex items-center justify-between">
+                  <span>💻 Computador / Tablet Windows (Chrome / Edge)</span>
+                  ${plat === 'desktop' ? `<span class="text-[10px] px-2 py-0.5 rounded bg-sky-400 text-slate-950">Tu dispositivo</span>` : ''}
+                </div>
+                <ol class="list-decimal pl-4 space-y-0.5 text-slate-600 dark:text-slate-300 leading-relaxed">
+                  <li>En la barra de dirección arriba a la derecha toca el ícono <strong>Instalar (🖥️↓)</strong> (o menú <strong>⋮ → Guardar y compartir → Instalar página como app</strong>).</li>
+                  <li>Quedará un ícono directo en tu escritorio abriendo en ventana limpia sin barras.</li>
+                </ol>
               </div>
             </div>
 
-            <!-- Paso 1: SQL -->
-            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-bb-darkBg/70 border border-slate-200 dark:border-bb-darkBorder space-y-2">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="font-black text-sm text-bb-teal dark:text-amber-400">Paso 1 · Crear Tabla y Permisos en Supabase (1 sola vez)</span>
-                <button type="button" onclick="app.copySupabaseSQL()" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black">
-                  📋 Copiar Código SQL
+            <!-- Share App Access Links via WhatsApp -->
+            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-bb-darkBg/70 border border-slate-200 dark:border-bb-darkBorder space-y-2.5">
+              <div class="font-black text-sm text-bb-teal dark:text-amber-400">📤 Enviar Acceso Directo a Celulares</div>
+              <div class="flex items-center gap-2">
+                <input type="text" readonly value="${this.escape(shareUrl)}" class="flex-1 bg-white dark:bg-bb-darkCard border rounded-xl px-3 py-1.5 font-mono text-[11px]" />
+                <button type="button" onclick="app.copyTextSafe('${this.escape(shareUrl)}', '🔗 Link de la App copiado')" class="px-3 py-1.5 rounded-xl bg-slate-200 dark:bg-bb-darkCard border font-black">Copiar</button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button type="button" onclick="app.shareAppInstallLinkWhatsApp('TEAM')" class="py-2 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black">
+                  ✂️ Enviar a Barberos / Recepción
+                </button>
+                <button type="button" onclick="app.shareAppInstallLinkWhatsApp('CLIENT')" class="py-2 px-3 rounded-xl bg-bb-teal hover:bg-bb-tealMid text-white font-black">
+                  💈 Enviar a Clientes VIP
                 </button>
               </div>
-              <p class="text-slate-600 dark:text-slate-300">En tu proyecto <strong>BarbaBlanca</strong> de Supabase entra a <strong>SQL Editor → New query</strong> (sin traductor de Chrome), pega este código y pulsa <strong>Run</strong> (verás <em>TABLA BARBABLANCA LISTA ✓</em>):</p>
-              <pre class="p-2.5 rounded-xl bg-slate-950 text-emerald-300 text-[10px] overflow-x-auto max-h-24 select-all">${this.escape(SUPABASE_SETUP_SQL)}</pre>
             </div>
 
-            <!-- Paso 2: URL y Publishable / Anon Key -->
-            <form onsubmit="app.saveSupabaseConfigFromModal(event)" class="p-3.5 rounded-2xl bg-slate-50 dark:bg-bb-darkBg/70 border border-slate-200 dark:border-bb-darkBorder space-y-2.5">
-              <div class="font-black text-sm text-emerald-600 dark:text-emerald-400">Paso 2 · URL y Clave del MISMO proyecto BarbaBlanca</div>
-              <p class="text-slate-500 leading-relaxed">En Supabase ve a <strong>Project Settings ⚙️ → API Keys</strong> y copia ambos datos del proyecto <strong>BarbaBlanca</strong> (compatible con <code>sb_publishable_...</code> y con <em>Legacy anon</em> <code>eyJ...</code>):</p>
-              <div>
-                <label class="font-bold block mb-1">Project URL *</label>
-                <input id="sb-cfg-url" type="url" required value="${this.escape(cfg.url)}" placeholder="https://xxxxxxxxxxxx.supabase.co"
-                  class="w-full bg-white dark:bg-bb-darkCard border border-slate-300 dark:border-bb-darkBorder rounded-xl px-3 py-2 font-bold" />
+            ${isSA ? `
+              <!-- Super Admin Optional Native PWA Kit for GitHub Pages -->
+              <div class="p-3.5 rounded-2xl bg-amber-400/10 border border-amber-400/50 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-black text-sm text-amber-700 dark:text-amber-300">🛠️ Kit PWA Nativo para GitHub (Activa Botón 1-Clic en Chrome)</span>
+                  <span class="text-[10px] font-black px-2 py-0.5 rounded ${this.pwa.swRegistered ? 'bg-emerald-500 text-slate-950' : 'bg-slate-900 text-amber-300'}">${this.pwa.swRegistered ? 'SW Activo ✓' : 'Opcional'}</span>
+                </div>
+                <p class="text-slate-600 dark:text-slate-300 leading-relaxed">Para que Android y PC muestren automáticamente el aviso nativo <strong>"Instalar en 1 Clic"</strong>, descarga estos 4 archivos y súbelos a tu repositorio <strong>BarbaBlanca</strong> en GitHub junto a <code>index.html</code>:</p>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                  <button type="button" onclick="app.downloadPwaHelperFile('manifest')" class="py-2 px-2 rounded-xl bg-slate-900 text-amber-300 border border-amber-400/40 font-black text-[11px]">📄 manifest.json</button>
+                  <button type="button" onclick="app.downloadPwaHelperFile('sw')" class="py-2 px-2 rounded-xl bg-slate-900 text-emerald-300 border border-emerald-400/40 font-black text-[11px]">⚙️ sw.js</button>
+                  <button type="button" onclick="app.downloadPwaHelperFile('icon192')" class="py-2 px-2 rounded-xl bg-slate-900 text-cyan-200 border border-cyan-400/40 font-black text-[11px]">🖼️ icon-192.png</button>
+                  <button type="button" onclick="app.downloadPwaHelperFile('icon512')" class="py-2 px-2 rounded-xl bg-slate-900 text-cyan-200 border border-cyan-400/40 font-black text-[11px]">🖼️ icon-512.png</button>
+                </div>
               </div>
-              <div>
-                <label class="font-bold block mb-1">Publishable Key (sb_publishable_...) o Anon Public (eyJ...) *</label>
-                <input id="sb-cfg-key" type="text" required value="${this.escape(cfg.anonKey)}" placeholder="sb_publishable_... o eyJhbGciOi..."
-                  class="w-full bg-white dark:bg-bb-darkCard border border-slate-300 dark:border-bb-darkBorder rounded-xl px-3 py-2 font-mono text-[11px]" />
-              </div>
-              <div class="flex flex-wrap gap-2 pt-1">
-                <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black">
-                  ☁️ Probar y Conectar Ahora
-                </button>
-                <button type="button" onclick="app.disconnectSupabaseLocal()" class="px-3 py-2.5 rounded-xl bg-slate-200 dark:bg-bb-darkCard border font-bold">
-                  Usar solo Modo Local
-                </button>
-              </div>
-            </form>
+            ` : ''}
           </div>
         `);
       },
@@ -2911,7 +3076,7 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
           demoBtn.classList.toggle('flex', showSuperAdminDemoBtn);
         }
         this.refreshCloudHeaderBadge();
-
+        this.refreshPwaHeaderButton();
         const showAdminSimBtn = !this.isSimChild && Boolean(this.session && (this.session.type === 'ADMIN' || this.session.superAdmin));
         if (simBtn) {
           simBtn.classList.toggle('hidden', !showAdminSimBtn);
@@ -3033,6 +3198,11 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
                     <a href="${mapsUrl}" target="_blank" rel="noopener" class="px-3.5 py-2.5 rounded-xl bg-slate-950/40 hover:bg-slate-950/70 text-cyan-100 border border-cyan-400/30 font-bold text-xs sm:text-sm transition flex items-center gap-1.5">
                       <i data-lucide="map-pin" class="w-4 h-4 text-amber-300"></i> Cómo llegar
                     </a>
+                    ${!this.pwa.isStandalone ? `
+                      <button type="button" onclick="app.triggerPwaInstall()" class="px-3.5 py-2.5 rounded-xl bg-white hover:bg-amber-100 text-slate-950 font-black text-xs sm:text-sm shadow transition flex items-center gap-1.5">
+                        <i data-lucide="smartphone" class="w-4 h-4 text-bb-teal"></i> Instalar App en mi Celular
+                      </button>
+                    ` : ''}
                   </div>
                 </div>
 
@@ -5448,6 +5618,9 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
                     ☁️ Configurar Supabase
                   </button>
                 ` : ''}
+                <button onclick="app.openPwaInstallModal()" class="px-4 py-3 rounded-2xl bg-white hover:bg-cyan-50 text-slate-950 font-black text-xs sm:text-sm shadow-xl transition">
+                  📲 Instalar App / Kit PWA
+                </button>
                 <button onclick="app.openPublishAndEditGuideModal()" class="px-4 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm shadow-xl transition">
                   🌐 Guía Paso a Paso
                 </button>
@@ -5835,6 +6008,16 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         if (!file) return;
         this.data.settings[key] = await processBrandLogoUpload(file, removeBlack);
         this.saveData(true);
+        this.refreshPwaManifestAndIcons();
+        this.render();
+      },
+
+      resetCustomLogos() {
+        this.data.settings.customLogoFull = null;
+        this.data.settings.customLogoIcon = null;
+        this.data.settings.customSkullStamp = null;
+        this.saveData(true);
+        this.refreshPwaManifestAndIcons();
         this.render();
       },
 
