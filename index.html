@@ -315,7 +315,7 @@
     const DEMO_SESSION_KEY = 'barbablanca_demo_mode_active';
     const THEME_KEY = 'barbablanca_theme_mode';
     const TOUR_SEEN_KEY = 'barbablanca_guided_tour_seen_v1';
-    const SUPABASE_CFG_KEY = 'barbablanca_supabase_cfg_v2';
+    const SUPABASE_CFG_KEY = 'barbablanca_supabase_cfg_v3';
 
     // Credenciales públicas de Supabase integradas de fábrica para todos los dispositivos
     const DEFAULT_SUPABASE_CONFIG = {
@@ -332,7 +332,7 @@ create table if not exists public.barbablanca_cloud (
 );
 
 grant usage on schema public to anon, authenticated;
-grant all on table public.barbablanca_cloud to anon, authenticated;
+grant select, insert, update, delete on table public.barbablanca_cloud to anon, authenticated;
 
 alter table public.barbablanca_cloud enable row level security;
 
@@ -1495,11 +1495,14 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
       cloud: {
         client: null,
         channel: null,
-        status: 'LOCAL', // 'LOCAL' | 'CONNECTING' | 'ONLINE' | 'ERROR'
+        pollTimer: null,
+        status: 'LOCAL', // 'LOCAL' | 'CONNECTING' | 'ONLINE' | 'KEY_ERROR' | 'ERROR'
         lastSync: '',
         lastSentStamp: '',
+        lastRemoteUpdatedAt: '',
         deviceId: uid('dev'),
-        errorMsg: ''
+        errorMsg: '',
+        rawDiag: ''
       },
 
       simStudio: {
@@ -1731,7 +1734,7 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
           const targetKey = this.demoMode ? DEMO_STORAGE_KEY : STORAGE_KEY;
           localStorage.setItem(targetKey, JSON.stringify(this.data));
           if (SYNC_CHANNEL) SYNC_CHANNEL.postMessage({ type: 'SYNC', demoMode: this.demoMode, toastMsg: broadcastMsg });
-          if (!this.demoMode && this.cloud.status === 'ONLINE' && this.cloud.client) {
+          if (!this.demoMode && this.cloud.status === 'ONLINE') {
             this.pushCloudState(broadcastMsg);
           }
           if (notifyToast) {
@@ -1746,7 +1749,7 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
       },
 
       // =======================================================================
-      // SUPABASE REAL-TIME CLOUD SYNC ENGINE
+      // SUPABASE REAL-TIME CLOUD SYNC ENGINE (DIRECT REST + AUTO-SYNC)
       // =======================================================================
       sanitizeSupabasePair(rawUrl, rawKey) {
         const cleanUrl = String(rawUrl || '')
@@ -1764,6 +1767,91 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
           anonKey: cleanKey,
           projectRef: match ? match[1] : ''
         };
+      },
+
+      buildSupabaseHeaders(anonKey, extra = {}) {
+        const headers = {
+          apikey: anonKey,
+          Accept: 'application/json',
+          ...extra
+        };
+        // Las llaves clásicas (eyJ...) van en Authorization Bearer;
+        // las nuevas llaves sb_publishable_... SOLO van en el header apikey.
+        if (String(anonKey || '').startsWith('eyJ')) {
+          headers.Authorization = `Bearer ${anonKey}`;
+        }
+        return headers;
+      },
+
+      async supabaseRestFetch(url, options = {}, timeoutMs = 8000) {
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+        try {
+          const res = await fetch(url, {
+            ...options,
+            signal: ctrl ? ctrl.signal : undefined
+          });
+          const rawText = await res.text();
+          let json = null;
+          try { json = rawText ? JSON.parse(rawText) : null; } catch (e) {}
+          return { ok: res.ok, status: res.status, json, rawText };
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      },
+
+      stopCloudPolling() {
+        if (this.cloud.pollTimer) {
+          clearInterval(this.cloud.pollTimer);
+          this.cloud.pollTimer = null;
+        }
+      },
+
+      startCloudPolling() {
+        this.stopCloudPolling();
+        this.cloud.pollTimer = setInterval(async () => {
+          if (document.hidden || this.demoMode || this.cloud.status !== 'ONLINE') return;
+          const cfg = this.getSupabaseCredentials();
+          if (!cfg.url || !cfg.anonKey) return;
+          try {
+            const checkUrl = `${cfg.url}/rest/v1/barbablanca_cloud?select=updated_at&id=eq.${encodeURIComponent(cfg.rowId)}`;
+            const checkRes = await this.supabaseRestFetch(checkUrl, {
+              method: 'GET',
+              headers: this.buildSupabaseHeaders(cfg.anonKey)
+            }, 6000);
+            if (!checkRes.ok) return;
+            const metaRow = Array.isArray(checkRes.json) ? checkRes.json[0] : checkRes.json;
+            const remoteUpdated = metaRow?.updated_at || '';
+            if (!remoteUpdated || remoteUpdated === this.cloud.lastRemoteUpdatedAt) return;
+
+            const fullUrl = `${cfg.url}/rest/v1/barbablanca_cloud?select=payload,updated_at&id=eq.${encodeURIComponent(cfg.rowId)}`;
+            const fullRes = await this.supabaseRestFetch(fullUrl, {
+              method: 'GET',
+              headers: this.buildSupabaseHeaders(cfg.anonKey)
+            }, 7000);
+            if (!fullRes.ok) return;
+            const row = Array.isArray(fullRes.json) ? fullRes.json[0] : fullRes.json;
+            const incoming = row?.payload;
+            this.cloud.lastRemoteUpdatedAt = row?.updated_at || remoteUpdated;
+            if (!incoming || typeof incoming !== 'object') return;
+            const stamp = incoming._metaSync?.stamp || '';
+            if (stamp && stamp === this.cloud.lastSentStamp) return;
+
+            const liveMsg = incoming._metaSync?.msg || '';
+            const clean = Object.assign({}, incoming);
+            delete clean._metaSync;
+            ensureDataIntegrity(clean);
+            this.data = clean;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+            this.cloud.lastSync = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+            this.updateHeaderBadges();
+
+            const activeTag = document.activeElement?.tagName || '';
+            const isTyping = ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag);
+            if (!isTyping) this.render();
+            if (liveMsg) this.toast(`☁️ ${liveMsg}`, 'info');
+          } catch (e) {}
+        }, 12000);
       },
 
       getSupabaseCredentials() {
@@ -1809,7 +1897,7 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
           lbl.textContent = '🔑 Revisar Clave API';
         } else if (this.cloud.status === 'ERROR') {
           dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
-          lbl.textContent = '⚠️ Falta SQL Nube';
+          lbl.textContent = '⚠️ Ver Diagnóstico Nube';
         } else {
           dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
           lbl.textContent = '💾 Modo Local';
@@ -1830,27 +1918,30 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
       async initSupabaseCloud(forceRetry = false) {
         if (this.isSimChild || this.demoMode) return;
         const cfg = this.getSupabaseCredentials();
-        if (!cfg.url || !cfg.anonKey || !window.supabase) {
+        if (!cfg.url || !cfg.anonKey) {
+          this.stopCloudPolling();
           this.cloud.client = null;
           this.cloud.status = 'LOCAL';
           this.cloud.errorMsg = '';
+          this.cloud.rawDiag = '';
           this.refreshCloudHeaderBadge();
           return;
         }
 
         const keySig = `${cfg.url}|${cfg.anonKey.slice(0, 18)}|${cfg.anonKey.slice(-6)}`;
         if (!forceRetry && sessionStorage.getItem('bb_rejected_sb_sig') === keySig) {
+          this.stopCloudPolling();
           this.cloud.client = null;
           this.cloud.status = 'KEY_ERROR';
-          this.cloud.errorMsg = `La Clave API no coincide con el proyecto "${cfg.projectRef || cfg.url}". Abre Configurar Supabase para pegar la URL y la clave del mismo proyecto BarbaBlanca.`;
+          this.cloud.errorMsg = `La Clave API no coincide con el proyecto "${cfg.projectRef || cfg.url}".`;
           this.refreshCloudHeaderBadge();
           return;
         }
 
-        let tempClient = null;
         try {
           this.cloud.status = 'CONNECTING';
           this.cloud.errorMsg = '';
+          this.cloud.rawDiag = '';
           this.refreshCloudHeaderBadge();
 
           if (this.cloud.channel && this.cloud.client) {
@@ -1858,139 +1949,177 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
           }
           this.cloud.client = null;
           this.cloud.channel = null;
+          this.stopCloudPolling();
 
-          tempClient = window.supabase.createClient(cfg.url, cfg.anonKey, {
-            auth: {
-              persistSession: false,
-              autoRefreshToken: false,
-              detectSessionInUrl: false
-            }
-          });
+          // 1. Lectura directa por REST API (100% compatible con sb_publishable_... y Legacy eyJ...)
+          const readUrl = `${cfg.url}/rest/v1/barbablanca_cloud?select=payload,updated_at&id=eq.${encodeURIComponent(cfg.rowId)}`;
+          const readRes = await this.supabaseRestFetch(readUrl, {
+            method: 'GET',
+            headers: this.buildSupabaseHeaders(cfg.anonKey)
+          }, 8000);
 
-          const { data: row, error } = await Promise.race([
-            tempClient
-              .from('barbablanca_cloud')
-              .select('payload, updated_at')
-              .eq('id', cfg.rowId)
-              .maybeSingle(),
-            new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT_SUPABASE')), 7000))
-          ]);
+          if (!readRes.ok) {
+            throw {
+              httpStatus: readRes.status,
+              code: readRes.json?.code || '',
+              message: readRes.json?.message || readRes.json?.error_description || readRes.json?.hint || readRes.rawText || `HTTP ${readRes.status}`
+            };
+          }
 
-          if (error) throw error;
-
-          // Par URL + Clave verificado con éxito
           sessionStorage.removeItem('bb_rejected_sb_sig');
-          this.cloud.client = tempClient;
+          const row = Array.isArray(readRes.json) ? readRes.json[0] : readRes.json;
 
           if (row && row.payload && Object.keys(row.payload).length > 0) {
             const cleanPayload = Object.assign({}, row.payload);
             delete cleanPayload._metaSync;
             ensureDataIntegrity(cleanPayload);
             this.data = cleanPayload;
+            this.cloud.lastRemoteUpdatedAt = row.updated_at || '';
             localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
           } else {
             // Primera vez en Supabase: sube toda la contabilidad precargada de Barba Blanca 2026
             const initStamp = `${this.cloud.deviceId}_${Date.now()}`;
             this.cloud.lastSentStamp = initStamp;
-            const { error: upErr } = await tempClient
-              .from('barbablanca_cloud')
-              .upsert({
+            const upUrl = `${cfg.url}/rest/v1/barbablanca_cloud?on_conflict=id`;
+            const upRes = await this.supabaseRestFetch(upUrl, {
+              method: 'POST',
+              headers: this.buildSupabaseHeaders(cfg.anonKey, {
+                'Content-Type': 'application/json',
+                Prefer: 'resolution=merge-duplicates,return=representation'
+              }),
+              body: JSON.stringify({
                 id: cfg.rowId,
                 payload: Object.assign({}, this.data, { _metaSync: { stamp: initStamp, msg: 'Carga inicial Barba Blanca 2026' } }),
                 updated_at: new Date().toISOString()
-              }, { onConflict: 'id' });
-            if (upErr) throw upErr;
+              })
+            }, 9000);
+
+            if (!upRes.ok) {
+              throw {
+                httpStatus: upRes.status,
+                code: upRes.json?.code || '',
+                message: upRes.json?.message || upRes.json?.hint || upRes.rawText || `HTTP ${upRes.status} al guardar datos iniciales`
+              };
+            }
+            const upRow = Array.isArray(upRes.json) ? upRes.json[0] : upRes.json;
+            this.cloud.lastRemoteUpdatedAt = upRow?.updated_at || new Date().toISOString();
           }
 
-          // Suscripción Realtime para recibir citas, cortes y vales entre celulares al instante
-          try {
-            this.cloud.channel = tempClient
-              .channel('bb_realtime_' + cfg.rowId)
-              .on(
-                'postgres_changes',
-                { event: '*', schema: 'public', table: 'barbablanca_cloud', filter: `id=eq.${cfg.rowId}` },
-                (payload) => {
-                  if (this.demoMode) return;
-                  const incoming = payload?.new?.payload;
-                  if (!incoming || typeof incoming !== 'object') return;
-                  const stamp = incoming._metaSync?.stamp || '';
-                  if (stamp && stamp === this.cloud.lastSentStamp) return;
-
-                  const liveMsg = incoming._metaSync?.msg || '';
-                  const clean = Object.assign({}, incoming);
-                  delete clean._metaSync;
-                  ensureDataIntegrity(clean);
-                  this.data = clean;
-                  localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
-                  this.cloud.lastSync = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
-                  this.updateHeaderBadges();
-
-                  const activeTag = document.activeElement?.tagName || '';
-                  const isTyping = ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag);
-                  if (!isTyping) {
-                    this.render();
-                  }
-                  if (liveMsg) this.toast(`☁️ ${liveMsg}`, 'info');
-                }
-              )
-              .subscribe();
-          } catch (rtErr) {
-            this.cloud.channel = null;
-          }
-
+          // 2. Activar sincronización automática continua + Realtime opcional
           this.cloud.status = 'ONLINE';
           this.cloud.lastSync = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+          this.cloud.rawDiag = `HTTP 200 OK · Proyecto ${cfg.projectRef} conectado y sincronizado.`;
+          this.startCloudPolling();
+
+          if (window.supabase && typeof window.supabase.createClient === 'function') {
+            try {
+              const rtClient = window.supabase.createClient(cfg.url, cfg.anonKey, {
+                auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+              });
+              this.cloud.client = rtClient;
+              this.cloud.channel = rtClient
+                .channel('bb_realtime_' + cfg.rowId)
+                .on(
+                  'postgres_changes',
+                  { event: '*', schema: 'public', table: 'barbablanca_cloud', filter: `id=eq.${cfg.rowId}` },
+                  (payload) => {
+                    if (this.demoMode) return;
+                    const incoming = payload?.new?.payload;
+                    if (!incoming || typeof incoming !== 'object') return;
+                    const stamp = incoming._metaSync?.stamp || '';
+                    if (stamp && stamp === this.cloud.lastSentStamp) return;
+
+                    this.cloud.lastRemoteUpdatedAt = payload?.new?.updated_at || this.cloud.lastRemoteUpdatedAt;
+                    const liveMsg = incoming._metaSync?.msg || '';
+                    const clean = Object.assign({}, incoming);
+                    delete clean._metaSync;
+                    ensureDataIntegrity(clean);
+                    this.data = clean;
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+                    this.cloud.lastSync = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+                    this.updateHeaderBadges();
+
+                    const activeTag = document.activeElement?.tagName || '';
+                    const isTyping = ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag);
+                    if (!isTyping) this.render();
+                    if (liveMsg) this.toast(`☁️ ${liveMsg}`, 'info');
+                  }
+                )
+                .subscribe();
+            } catch (rtErr) {
+              this.cloud.channel = null;
+            }
+          }
+
           this.render();
         } catch (err) {
+          this.stopCloudPolling();
           this.cloud.client = null;
           this.cloud.channel = null;
+          const httpStatus = Number(err?.httpStatus || err?.status || 0);
           const rawMsg = String(err?.message || err?.error_description || '');
-          const errCode = String(err?.code || err?.status || '');
+          const errCode = String(err?.code || '');
           const lowerMsg = rawMsg.toLowerCase();
+          this.cloud.rawDiag = `HTTP ${httpStatus || 'RED'} · Code: ${errCode || 'N/A'} · ${rawMsg || 'Sin respuesta del servidor'}`;
 
-          if (lowerMsg.includes('invalid api key') || lowerMsg.includes('apikey') || errCode === '401') {
+          if (errCode === '42501' || httpStatus === 403 || lowerMsg.includes('permission denied') || lowerMsg.includes('row-level security')) {
+            sessionStorage.removeItem('bb_rejected_sb_sig');
+            this.cloud.status = 'ERROR';
+            this.cloud.errorMsg = `¡Tus llaves y URL están 100% CORRECTAS! Solo falta otorgar permisos (GRANT) a la tabla public.barbablanca_cloud. Pulsa "Copiar Código SQL" abajo, pégalo en el SQL Editor de Supabase y dale Run.`;
+          } else if (httpStatus === 404 || errCode === '42P01' || errCode === 'PGRST205' || lowerMsg.includes('schema cache') || lowerMsg.includes('does not exist')) {
+            sessionStorage.removeItem('bb_rejected_sb_sig');
+            this.cloud.status = 'ERROR';
+            this.cloud.errorMsg = `¡Tus llaves son válidas, pero la tabla public.barbablanca_cloud no aparece en "${cfg.projectRef}"! Copia el Código SQL (Paso 1), pégalo en el SQL Editor de ese proyecto y pulsa Run.`;
+          } else if (httpStatus === 401 || lowerMsg.includes('invalid api key') || lowerMsg.includes('apikey') || lowerMsg.includes('jwt') || errCode === 'PGRST301') {
             sessionStorage.setItem('bb_rejected_sb_sig', keySig);
             this.cloud.status = 'KEY_ERROR';
-            this.cloud.errorMsg = `La Clave API fue rechazada por el proyecto "${cfg.projectRef || cfg.url}". Verifica que la URL y la Clave API pertenezcan al MISMO proyecto de Supabase.`;
-          } else if (errCode === '42501' || lowerMsg.includes('permission denied') || lowerMsg.includes('row-level security')) {
-            sessionStorage.removeItem('bb_rejected_sb_sig');
+            this.cloud.errorMsg = `Supabase rechazó la Clave API (HTTP ${httpStatus || 401}) para "${cfg.projectRef || cfg.url}". Copia la Publishable Key o la clave Legacy "anon public" (eyJ...) desde Settings → API Keys del MISMO proyecto BarbaBlanca.`;
+          } else if (err?.name === 'AbortError' || rawMsg === 'TIMEOUT_SUPABASE') {
             this.cloud.status = 'ERROR';
-            this.cloud.errorMsg = `Faltan permisos GRANT/RLS en la tabla. Copia el Código SQL actualizado (Paso 1) y pulsa Run en Supabase. [Detalle: ${errCode} ${rawMsg}]`;
-          } else if (lowerMsg.includes('schema cache') || errCode === '42P01' || errCode === 'PGRST205') {
-            sessionStorage.removeItem('bb_rejected_sb_sig');
+            this.cloud.errorMsg = 'Tiempo de espera agotado (8s) al contactar a Supabase. Verifica tu conexión a internet.';
+          } else if (httpStatus === 0 || lowerMsg.includes('failed to fetch') || lowerMsg.includes('networkerror')) {
             this.cloud.status = 'ERROR';
-            this.cloud.errorMsg = `¡Tus llaves son válidas! Ejecuta el Código SQL actualizado (Paso 1) en Supabase para habilitar la tabla y recargar la caché. [Detalle: ${errCode} ${rawMsg}]`;
-          } else if (rawMsg === 'TIMEOUT_SUPABASE') {
-            this.cloud.status = 'ERROR';
-            this.cloud.errorMsg = 'Tiempo de espera agotado (7s) al conectar con Supabase. Revisa tu conexión o intenta de nuevo.';
+            this.cloud.errorMsg = 'El navegador o esta ventana bloqueó la salida de red hacia Supabase. Prueba abriendo tu link publicado en GitHub Pages o revisa que la URL no tenga errores.';
           } else {
             this.cloud.status = 'ERROR';
-            this.cloud.errorMsg = `${errCode ? `[${errCode}] ` : ''}${rawMsg || 'No se pudo conectar a Supabase. Operando en Modo Local seguro.'}`;
+            this.cloud.errorMsg = `Error de conexión: ${this.cloud.rawDiag}`;
           }
           this.refreshCloudHeaderBadge();
         }
       },
 
       async pushCloudState(broadcastMsg = '') {
-        if (!this.cloud.client || this.cloud.status !== 'ONLINE' || this.demoMode) return;
+        if (this.cloud.status !== 'ONLINE' || this.demoMode) return;
         const cfg = this.getSupabaseCredentials();
+        if (!cfg.url || !cfg.anonKey) return;
         const stamp = `${this.cloud.deviceId}_${Date.now()}`;
         this.cloud.lastSentStamp = stamp;
         try {
-          const { error } = await this.cloud.client
-            .from('barbablanca_cloud')
-            .upsert({
+          const upUrl = `${cfg.url}/rest/v1/barbablanca_cloud?on_conflict=id`;
+          const upRes = await this.supabaseRestFetch(upUrl, {
+            method: 'POST',
+            headers: this.buildSupabaseHeaders(cfg.anonKey, {
+              'Content-Type': 'application/json',
+              Prefer: 'resolution=merge-duplicates,return=representation'
+            }),
+            body: JSON.stringify({
               id: cfg.rowId,
               payload: Object.assign({}, this.data, { _metaSync: { stamp, msg: broadcastMsg || '' } }),
               updated_at: new Date().toISOString()
-            }, { onConflict: 'id' });
-          if (error) throw error;
+            })
+          }, 9000);
+          if (!upRes.ok) {
+            throw { httpStatus: upRes.status, message: upRes.json?.message || upRes.rawText || `HTTP ${upRes.status}` };
+          }
+          const upRow = Array.isArray(upRes.json) ? upRes.json[0] : upRes.json;
+          if (upRow?.updated_at) this.cloud.lastRemoteUpdatedAt = upRow.updated_at;
           this.cloud.status = 'ONLINE';
           this.cloud.lastSync = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
           this.refreshCloudHeaderBadge();
         } catch (err) {
           this.cloud.status = 'ERROR';
-          this.cloud.errorMsg = err?.message || 'Sincronización pausada temporalmente (datos seguros en Modo Local).';
+          this.cloud.rawDiag = `HTTP ${err?.httpStatus || 'RED'} · ${err?.message || 'Error guardando en nube'}`;
+          this.cloud.errorMsg = 'Sincronización pausada temporalmente (tus datos siguen seguros en Modo Local).';
           this.refreshCloudHeaderBadge();
         }
       },
@@ -2016,6 +2145,14 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         this.copyTextSafe(SUPABASE_SETUP_SQL, '📋 Código SQL copiado · Pégalo en SQL Editor de Supabase y dale Run');
       },
 
+      copyCloudDiagnostic() {
+        const cfg = this.getSupabaseCredentials();
+        this.copyTextSafe(
+          `Estado: ${this.cloud.status}\nProyecto URL: ${cfg.url}\nClave inicio: ${(cfg.anonKey || '').slice(0, 18)}... (len ${String(cfg.anonKey || '').length})\nDiagnóstico: ${this.cloud.rawDiag || this.cloud.errorMsg}`,
+          '📋 Diagnóstico copiado · Pégalo en el chat con Deni'
+        );
+      },
+
       copyVerifiedPairForDeni() {
         const cfg = this.getSupabaseCredentials();
         this.copyTextSafe(
@@ -2036,9 +2173,9 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         const statusTitle = this.cloud.status === 'ONLINE'
           ? `☁️ CONECTADO EN VIVO (Última sincr: ${this.cloud.lastSync})`
           : this.cloud.status === 'KEY_ERROR'
-            ? `🔑 CLAVE API NO COINCIDE: ${this.escape(this.cloud.errorMsg)}`
+            ? `🔑 CLAVE API RECHAZADA: ${this.escape(this.cloud.errorMsg)}`
             : this.cloud.status === 'ERROR'
-              ? `⚠️ PASO PENDIENTE: ${this.escape(this.cloud.errorMsg)}`
+              ? `⚠️ DIAGNÓSTICO DE CONEXIÓN: ${this.escape(this.cloud.errorMsg)}`
               : '💾 MODO LOCAL ACTIVO (Sin errores · Todo se guarda en este equipo)';
 
         this.openModal(`
@@ -2051,32 +2188,39 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
               <button onclick="app.closeModal()" class="p-1 text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
 
-            <div class="p-3.5 rounded-2xl border ${statusBoxClass} font-bold space-y-1.5">
+            <div class="p-3.5 rounded-2xl border ${statusBoxClass} font-bold space-y-2">
               <div>${statusTitle}</div>
-              ${cfg.projectRef ? `<div class="text-[11px] opacity-90">ID del Proyecto en la URL actual: <code class="px-1.5 py-0.5 rounded bg-slate-950/30 font-mono">${this.escape(cfg.projectRef)}</code> (verifica en Supabase que estés dentro de este mismo proyecto).</div>` : ''}
-              ${this.cloud.status === 'ONLINE' ? `
-                <button type="button" onclick="app.copyVerifiedPairForDeni()" class="mt-1 px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-black text-[11px]">
-                  📋 Copiar llaves verificadas para enviárselas a Deni
-                </button>
-              ` : ''}
+              ${this.cloud.rawDiag ? `<div class="p-2 rounded-xl bg-slate-950/60 text-cyan-200 font-mono text-[10px] break-all">Respuesta exacta: ${this.escape(this.cloud.rawDiag)}</div>` : ''}
+              ${cfg.projectRef ? `<div class="text-[11px] opacity-90">ID Proyecto en URL: <code class="px-1.5 py-0.5 rounded bg-slate-950/30 font-mono">${this.escape(cfg.projectRef)}</code></div>` : ''}
+              <div class="flex flex-wrap gap-2 pt-0.5">
+                ${this.cloud.status === 'ONLINE' ? `
+                  <button type="button" onclick="app.copyVerifiedPairForDeni()" class="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-black text-[11px]">
+                    📋 Copiar llaves verificadas
+                  </button>
+                ` : `
+                  <button type="button" onclick="app.copyCloudDiagnostic()" class="px-3 py-1.5 rounded-xl bg-slate-900 text-amber-300 border border-amber-400/50 font-black text-[11px]">
+                    📋 Copiar Diagnóstico para Deni
+                  </button>
+                `}
+              </div>
             </div>
 
             <!-- Paso 1: SQL -->
             <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-bb-darkBg/70 border border-slate-200 dark:border-bb-darkBorder space-y-2">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="font-black text-sm text-bb-teal dark:text-amber-400">Paso 1 · Crear Tabla en Supabase (1 sola vez)</span>
+                <span class="font-black text-sm text-bb-teal dark:text-amber-400">Paso 1 · Crear Tabla y Permisos en Supabase (1 sola vez)</span>
                 <button type="button" onclick="app.copySupabaseSQL()" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black">
                   📋 Copiar Código SQL
                 </button>
               </div>
-              <p class="text-slate-600 dark:text-slate-300">En tu proyecto <strong>BarbaBlanca</strong> de Supabase entra a <strong>SQL Editor → New query</strong>, pega este código y pulsa <strong>Run</strong>:</p>
+              <p class="text-slate-600 dark:text-slate-300">En tu proyecto <strong>BarbaBlanca</strong> de Supabase entra a <strong>SQL Editor → New query</strong> (sin traductor de Chrome), pega este código y pulsa <strong>Run</strong> (verás <em>TABLA BARBABLANCA LISTA ✓</em>):</p>
               <pre class="p-2.5 rounded-xl bg-slate-950 text-emerald-300 text-[10px] overflow-x-auto max-h-24 select-all">${this.escape(SUPABASE_SETUP_SQL)}</pre>
             </div>
 
             <!-- Paso 2: URL y Publishable / Anon Key -->
             <form onsubmit="app.saveSupabaseConfigFromModal(event)" class="p-3.5 rounded-2xl bg-slate-50 dark:bg-bb-darkBg/70 border border-slate-200 dark:border-bb-darkBorder space-y-2.5">
-              <div class="font-black text-sm text-emerald-600 dark:text-emerald-400">Paso 2 · Copia URL y Clave desde el MISMO proyecto</div>
-              <p class="text-slate-500 leading-relaxed">En Supabase haz clic arriba en el botón <strong>Connect</strong> (o ve a <strong>Project Settings ⚙️ → API Keys</strong>) y copia ambos datos del proyecto <strong>BarbaBlanca</strong> (acepta tanto <code>sb_publishable_...</code> como <code>eyJ...</code> de la pestaña <em>Legacy anon</em>):</p>
+              <div class="font-black text-sm text-emerald-600 dark:text-emerald-400">Paso 2 · URL y Clave del MISMO proyecto BarbaBlanca</div>
+              <p class="text-slate-500 leading-relaxed">En Supabase ve a <strong>Project Settings ⚙️ → API Keys</strong> y copia ambos datos del proyecto <strong>BarbaBlanca</strong> (compatible con <code>sb_publishable_...</code> y con <em>Legacy anon</em> <code>eyJ...</code>):</p>
               <div>
                 <label class="font-bold block mb-1">Project URL *</label>
                 <input id="sb-cfg-url" type="url" required value="${this.escape(cfg.url)}" placeholder="https://xxxxxxxxxxxx.supabase.co"
@@ -2121,17 +2265,19 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
           this.toast('☁️ ¡Supabase conectado en tiempo real con éxito!', 'success');
           this.openCloudSetupModal();
         } else {
-          this.toast(this.cloud.status === 'KEY_ERROR' ? '🔑 La clave sigue sin coincidir con esa URL' : '⚠️ Revisa el Paso 1 (SQL) en Supabase', 'warning');
+          this.toast(this.cloud.rawDiag || this.cloud.errorMsg || '⚠️ Revisa el diagnóstico de conexión', 'warning');
           this.openCloudSetupModal();
         }
       },
 
       disconnectSupabaseLocal() {
+        this.stopCloudPolling();
         localStorage.setItem(SUPABASE_CFG_KEY, JSON.stringify({ disabledLocalOnly: true }));
         this.cloud.client = null;
         this.cloud.channel = null;
         this.cloud.status = 'LOCAL';
         this.cloud.errorMsg = '';
+        this.cloud.rawDiag = '';
         this.closeModal();
         this.render();
         this.toast('💾 Modo Local activado sin errores de red', 'info');
