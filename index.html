@@ -324,12 +324,15 @@
       rowId: 'barbablanca_main_2026'
     };
 
-    const SUPABASE_SETUP_SQL = `-- TABLA Y TIEMPO REAL PARA BARBA BLANCA 2026 (Ejecutar en SQL Editor de Supabase)
+    const SUPABASE_SETUP_SQL = `-- TABLA, PERMISOS Y TIEMPO REAL PARA BARBA BLANCA 2026
 create table if not exists public.barbablanca_cloud (
   id text primary key,
   payload jsonb not null default '{}'::jsonb,
   updated_at timestamptz not null default now()
 );
+
+grant usage on schema public to anon, authenticated;
+grant all on table public.barbablanca_cloud to anon, authenticated;
 
 alter table public.barbablanca_cloud enable row level security;
 
@@ -351,7 +354,10 @@ begin
   ) then
     alter publication supabase_realtime add table public.barbablanca_cloud;
   end if;
-end $$;`;
+end $$;
+
+notify pgrst, 'reload schema';
+select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
 
     const SYNC_CHANNEL = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('barbablanca_sync') : null;
 
@@ -1897,36 +1903,40 @@ end $$;`;
           }
 
           // Suscripción Realtime para recibir citas, cortes y vales entre celulares al instante
-          this.cloud.channel = tempClient
-            .channel('bb_realtime_' + cfg.rowId)
-            .on(
-              'postgres_changes',
-              { event: '*', schema: 'public', table: 'barbablanca_cloud', filter: `id=eq.${cfg.rowId}` },
-              (payload) => {
-                if (this.demoMode) return;
-                const incoming = payload?.new?.payload;
-                if (!incoming || typeof incoming !== 'object') return;
-                const stamp = incoming._metaSync?.stamp || '';
-                if (stamp && stamp === this.cloud.lastSentStamp) return;
+          try {
+            this.cloud.channel = tempClient
+              .channel('bb_realtime_' + cfg.rowId)
+              .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'barbablanca_cloud', filter: `id=eq.${cfg.rowId}` },
+                (payload) => {
+                  if (this.demoMode) return;
+                  const incoming = payload?.new?.payload;
+                  if (!incoming || typeof incoming !== 'object') return;
+                  const stamp = incoming._metaSync?.stamp || '';
+                  if (stamp && stamp === this.cloud.lastSentStamp) return;
 
-                const liveMsg = incoming._metaSync?.msg || '';
-                const clean = Object.assign({}, incoming);
-                delete clean._metaSync;
-                ensureDataIntegrity(clean);
-                this.data = clean;
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
-                this.cloud.lastSync = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
-                this.updateHeaderBadges();
+                  const liveMsg = incoming._metaSync?.msg || '';
+                  const clean = Object.assign({}, incoming);
+                  delete clean._metaSync;
+                  ensureDataIntegrity(clean);
+                  this.data = clean;
+                  localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data));
+                  this.cloud.lastSync = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+                  this.updateHeaderBadges();
 
-                const activeTag = document.activeElement?.tagName || '';
-                const isTyping = ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag);
-                if (!isTyping) {
-                  this.render();
+                  const activeTag = document.activeElement?.tagName || '';
+                  const isTyping = ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeTag);
+                  if (!isTyping) {
+                    this.render();
+                  }
+                  if (liveMsg) this.toast(`☁️ ${liveMsg}`, 'info');
                 }
-                if (liveMsg) this.toast(`☁️ ${liveMsg}`, 'info');
-              }
-            )
-            .subscribe();
+              )
+              .subscribe();
+          } catch (rtErr) {
+            this.cloud.channel = null;
+          }
 
           this.cloud.status = 'ONLINE';
           this.cloud.lastSync = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
@@ -1935,19 +1945,27 @@ end $$;`;
           this.cloud.client = null;
           this.cloud.channel = null;
           const rawMsg = String(err?.message || err?.error_description || '');
+          const errCode = String(err?.code || err?.status || '');
           const lowerMsg = rawMsg.toLowerCase();
 
-          if (lowerMsg.includes('invalid api key') || lowerMsg.includes('apikey') || err?.status === 401 || err?.code === '401') {
+          if (lowerMsg.includes('invalid api key') || lowerMsg.includes('apikey') || errCode === '401') {
             sessionStorage.setItem('bb_rejected_sb_sig', keySig);
             this.cloud.status = 'KEY_ERROR';
-            this.cloud.errorMsg = `La Clave API fue rechazada por el proyecto "${cfg.projectRef || cfg.url}". Verifica que la URL y la Clave API pertenezcan al MISMO proyecto de Supabase (que no se hayan cruzado FinHogar y BarbaBlanca) y no tengan letras faltantes.`;
-          } else if (rawMsg.includes('barbablanca_cloud') || rawMsg.includes('schema cache') || err?.code === '42P01' || err?.code === 'PGRST205') {
+            this.cloud.errorMsg = `La Clave API fue rechazada por el proyecto "${cfg.projectRef || cfg.url}". Verifica que la URL y la Clave API pertenezcan al MISMO proyecto de Supabase.`;
+          } else if (errCode === '42501' || lowerMsg.includes('permission denied') || lowerMsg.includes('row-level security')) {
             sessionStorage.removeItem('bb_rejected_sb_sig');
             this.cloud.status = 'ERROR';
-            this.cloud.errorMsg = '¡Tus llaves son válidas! Solo falta ejecutar el Código SQL (Paso 1) en el SQL Editor de tu Supabase.';
+            this.cloud.errorMsg = `Faltan permisos GRANT/RLS en la tabla. Copia el Código SQL actualizado (Paso 1) y pulsa Run en Supabase. [Detalle: ${errCode} ${rawMsg}]`;
+          } else if (lowerMsg.includes('schema cache') || errCode === '42P01' || errCode === 'PGRST205') {
+            sessionStorage.removeItem('bb_rejected_sb_sig');
+            this.cloud.status = 'ERROR';
+            this.cloud.errorMsg = `¡Tus llaves son válidas! Ejecuta el Código SQL actualizado (Paso 1) en Supabase para habilitar la tabla y recargar la caché. [Detalle: ${errCode} ${rawMsg}]`;
+          } else if (rawMsg === 'TIMEOUT_SUPABASE') {
+            this.cloud.status = 'ERROR';
+            this.cloud.errorMsg = 'Tiempo de espera agotado (7s) al conectar con Supabase. Revisa tu conexión o intenta de nuevo.';
           } else {
             this.cloud.status = 'ERROR';
-            this.cloud.errorMsg = rawMsg || 'No se pudo conectar a Supabase. Operando en Modo Local seguro.';
+            this.cloud.errorMsg = `${errCode ? `[${errCode}] ` : ''}${rawMsg || 'No se pudo conectar a Supabase. Operando en Modo Local seguro.'}`;
           }
           this.refreshCloudHeaderBadge();
         }
