@@ -1,0 +1,26 @@
+{
+  "name": "BARBA BLANCA · MEN SHOP",
+  "short_name": "BARBA BLANCA",
+  "description": "BARBA BLANCA — Reservas online, Tarjeta VIP 3D de 8 sellos y administración de barbería.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#071620",
+  "theme_color": "#0F4C64",
+  "lang": "es-CO",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
