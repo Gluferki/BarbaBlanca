@@ -1861,11 +1861,14 @@ end $$;`;
             }
           });
 
-          const { data: row, error } = await tempClient
-            .from('barbablanca_cloud')
-            .select('payload, updated_at')
-            .eq('id', cfg.rowId)
-            .maybeSingle();
+          const { data: row, error } = await Promise.race([
+            tempClient
+              .from('barbablanca_cloud')
+              .select('payload, updated_at')
+              .eq('id', cfg.rowId)
+              .maybeSingle(),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('TIMEOUT_SUPABASE')), 7000))
+          ]);
 
           if (error) throw error;
 
@@ -2150,15 +2153,15 @@ end $$;`;
       },
 
       handleBrandClick() {
-        if (!this.session) {
-          window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (this.isSimChild) return;
+        if (this.demoMode) {
+          this.switchDemoPresenterRole('PUBLIC');
           return;
         }
-        if (this.session.type === 'BARBER' && this.session.superAdmin) {
-          this.returnToSuperAdmin();
-        } else if (this.session.type === 'ADMIN') {
-          this.adminSection = 'panorama';
-          this.render();
+        if (this.session) {
+          this.logoutSession();
+        } else {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
         }
       },
 
