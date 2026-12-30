@@ -4516,30 +4516,33 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
       normalizeDriveDate(rawVal, sheetMonthIdx = 0) {
         const curYear = Number(this.workingDate.split('-')[0]) || new Date().getFullYear();
         if (rawVal instanceof Date && !isNaN(rawVal.getTime())) {
-          const y = rawVal.getFullYear();
-          const m = String(rawVal.getMonth() + 1).padStart(2, '0');
-          const d = String(rawVal.getDate()).padStart(2, '0');
+          const safeUtc = new Date(rawVal.getTime() + 12 * 3600 * 1000);
+          const y = safeUtc.getUTCFullYear();
+          const m = String(safeUtc.getUTCMonth() + 1).padStart(2, '0');
+          const d = String(safeUtc.getUTCDate()).padStart(2, '0');
           return `${y}-${m}-${d}`;
         }
         if (typeof rawVal === 'number' && rawVal > 25000 && rawVal < 80000) {
-          const dt = new Date(Math.round((rawVal - 25569) * 86400 * 1000));
+          const dt = new Date(Math.round((Math.floor(rawVal) - 25569) * 86400 * 1000));
           return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
         }
         const s = String(rawVal ?? '').trim();
-        if (!s) {
-          if (sheetMonthIdx >= 1 && sheetMonthIdx <= 12) {
-            return `${curYear}-${String(sheetMonthIdx).padStart(2, '0')}-01`;
-          }
-          return '';
-        }
+        if (!s) return '';
         const isoMatch = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
         if (isoMatch) {
           return `${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`;
         }
         const latamMatch = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})/);
         if (latamMatch) {
+          let dNum = Number(latamMatch[1]);
+          let mNum = Number(latamMatch[2]);
           const yr = latamMatch[3].length === 2 ? `20${latamMatch[3]}` : latamMatch[3];
-          return `${yr}-${latamMatch[2].padStart(2, '0')}-${latamMatch[1].padStart(2, '0')}`;
+          if (mNum > 12 && dNum <= 12) {
+            const tmp = dNum; dNum = mNum; mNum = tmp;
+          }
+          if (mNum >= 1 && mNum <= 12 && dNum >= 1 && dNum <= 31) {
+            return `${yr}-${String(mNum).padStart(2, '0')}-${String(dNum).padStart(2, '0')}`;
+          }
         }
         if (/^\d{1,2}$/.test(s) && sheetMonthIdx >= 1 && sheetMonthIdx <= 12) {
           return `${curYear}-${String(sheetMonthIdx).padStart(2, '0')}-${s.padStart(2, '0')}`;
@@ -4561,6 +4564,7 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         const it = clean(rawItem);
         const sv = clean(rawService);
 
+        if (it.includes('transfer') || sv.includes('caja a dig') || sv.includes('digital a caja')) return 'TRANSFERENCIA';
         if (it.includes('egreso') || it.includes('gasto') || it.includes('salida')) return 'EGRESO';
         if (it.includes('producto') || it.includes('tienda') || it.includes('menshop') || it.includes('men shop')) return 'PRODUCTO';
 
@@ -4595,37 +4599,85 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         const reader = new FileReader();
         reader.onload = (e) => {
           try {
-            const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: true });
+            const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: false });
             const parsedRecords = [];
             const parsedClients = [];
+            const parsedPayouts = [];
+            let transfersCount = 0;
+            let netCajaToDigital = 0;
             let sheetsUsed = 0;
 
             const normKey = (k) => String(k || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            const hasProduccionSheet = wb.SheetNames.some(n => normKey(n) === 'produccion');
+            const summarySheets = ['resumen anual', 'resumen', 'contabilidad', 'kpi barber', 'kpi', 'nomina', 'configuracion'];
 
             wb.SheetNames.forEach(sheetName => {
               const sNorm = normKey(sheetName);
+              if (summarySheets.includes(sNorm)) return;
+              if (hasProduccionSheet && sNorm !== 'produccion' && !sNorm.includes('cliente') && !sNorm.includes('vip')) return;
+
               let sheetMonthIdx = 0;
               MONTH_NAMES.forEach((mn, idx) => {
                 if (sNorm.includes(normKey(mn))) sheetMonthIdx = idx + 1;
               });
 
               const ws = wb.Sheets[sheetName];
-              const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
-              if (!rows.length) return;
+              const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+              if (!matrix || matrix.length < 2) return;
+
+              let headerRowIdx = 0;
+              for (let r = 0; r < Math.min(15, matrix.length); r++) {
+                const rowNorm = (matrix[r] || []).map(c => normKey(c));
+                const hits = rowNorm.filter(h =>
+                  h === 'item' || h === 'barbero' || h === 'pago' || h === 'valor' || h === 'monto' ||
+                  h === 'metodo' || h === 'medio' || h === 'fecha' || h.includes('servicio') || h === 'celular'
+                ).length;
+                if (hits >= 2) {
+                  headerRowIdx = r;
+                  break;
+                }
+              }
+
+              const headers = (matrix[headerRowIdx] || []).map(c => normKey(c));
+              const findCol = ( matcher ) => headers.findIndex(h => matcher(h));
+
+              let colDate = findCol(h => h === 'fecha' || h === 'date' || h === 'dia' || h === '-' || h === '—');
+              const colItem = findCol(h => h === 'item' || h === 'barbero' || h === 'profesional' || h === 'responsable' || h === 'tipo');
+              const colSrv = findCol(h => h.includes('servicio') && !h.includes('real') || h === 'concepto' || h === 'descripcion' || h === 'detalle' || h === 'service');
+              const colMethod = findCol(h => h === 'metodo' || h === 'medio' || h.includes('metodo de pago') || h.includes('medio de pago') || h.includes('forma de pago'));
+              const colAmt = findCol((h, idx) => idx !== colMethod && (h === 'pago' || h === 'valor' || h === 'monto' || h === 'precio' || h === 'total' || h === 'importe' || h === 'amount'));
+              const colRealCut = findCol(h => h.includes('servicio real') || h.includes('corte real') || h === 'realcut');
+              const colTime = findCol(h => h === 'hora' || h === 'time');
+              const colClient = findCol(h => h === 'cliente' || h === 'nombre cliente' || h === 'nombre');
+              const colPhone = findCol(h => h === 'celular' || h === 'telefono' || h === 'whatsapp');
+              const colNote = findCol(h => h === 'nota' || h === 'notas' || h.includes('observacion'));
+              const colBday = findCol(h => h.includes('cumple') || h === 'birthday');
+              const colStamps = findCol(h => h === 'sellos' || h === 'stamps');
+
+              if (colDate === -1) {
+                for (let probe = headerRowIdx + 1; probe < Math.min(headerRowIdx + 8, matrix.length); probe++) {
+                  const pRow = matrix[probe] || [];
+                  const guessed = pRow.findIndex(cell => Boolean(this.normalizeDriveDate(cell, 0)));
+                  if (guessed !== -1) { colDate = guessed; break; }
+                }
+              }
+
               let addedInSheet = 0;
 
-              rows.forEach(row => {
-                const map = {};
-                Object.keys(row).forEach(k => { map[normKey(k)] = row[k]; });
+              for (let r = headerRowIdx + 1; r < matrix.length; r++) {
+                const row = matrix[r];
+                if (!row || !row.length) continue;
 
-                const rawDate = map['fecha'] ?? map['date'] ?? map['dia'] ?? '';
-                const rawItem = map['item'] ?? map['barbero'] ?? map['profesional'] ?? map['responsable'] ?? map['tipo'] ?? '';
-                const rawSrv = map['servicio'] ?? map['concepto'] ?? map['descripcion'] ?? map['detalle'] ?? map['service'] ?? '';
-                const rawAmt = map['valor'] ?? map['monto'] ?? map['precio'] ?? map['total'] ?? map['importe'] ?? map['amount'] ?? '';
-                const rawMethod = map['medio'] ?? map['metodo'] ?? map['pago'] ?? map['medio de pago'] ?? map['forma de pago'] ?? 'EFECTIVO';
-                const rawClient = map['cliente'] ?? map['nombre cliente'] ?? map['nombre'] ?? '';
-                const rawPhone = map['celular'] ?? map['telefono'] ?? map['whatsapp'] ?? '';
-                const rawNote = map['nota'] ?? map['notas'] ?? map['observacion'] ?? '';
+                const rawDate = colDate !== -1 ? row[colDate] : '';
+                const rawItem = colItem !== -1 ? row[colItem] : '';
+                const rawSrv = colSrv !== -1 ? row[colSrv] : '';
+                const rawAmt = colAmt !== -1 ? row[colAmt] : '';
+                const rawMethod = colMethod !== -1 ? row[colMethod] : 'EFECTIVO';
+                const rawRealCut = colRealCut !== -1 ? row[colRealCut] : '';
+                const rawTime = colTime !== -1 ? row[colTime] : '';
+                const rawClient = colClient !== -1 ? row[colClient] : '';
+                const rawPhone = colPhone !== -1 ? row[colPhone] : '';
+                const rawNote = colNote !== -1 ? row[colNote] : '';
 
                 if (!rawSrv && !rawAmt && rawClient && rawPhone) {
                   const cleanP = String(rawPhone).replace(/\D/g, '');
@@ -4634,38 +4686,81 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
                       id: uid('loy'),
                       name: String(rawClient).trim(),
                       phone: cleanP,
-                      birthday: String(map['cumpleanos'] || map['birthday'] || '').trim(),
-                      stamps: Math.min(8, Math.max(0, Number(map['sellos'] || map['stamps'] || 1))),
-                      redeemed: Number(map['canjes'] || 0) || 0,
+                      birthday: colBday !== -1 ? String(row[colBday] || '').trim() : '',
+                      stamps: Math.min(8, Math.max(0, Number(colStamps !== -1 ? row[colStamps] : 1) || 1)),
+                      redeemed: 0,
                       lastVisit: this.normalizeDriveDate(rawDate, sheetMonthIdx) || this.workingDate,
-                      visitsCount: Math.max(1, Number(map['visitas'] || 1))
+                      visitsCount: 1
                     });
                   }
-                  return;
+                  continue;
                 }
 
-                const amount = this.parseDriveAmount(rawAmt);
                 const isoDate = this.normalizeDriveDate(rawDate, sheetMonthIdx);
-                if (!isoDate || (amount <= 0 && !String(rawSrv).toLowerCase().includes('cortes'))) return;
-                if (!rawItem && !rawSrv) return;
+                const amount = this.parseDriveAmount(rawAmt);
+                const mClean = normKey(rawMethod);
+                const isCourtesy = mClean.includes('cortesia') || normKey(rawSrv).includes('cortesia');
+
+                if (!isoDate) continue;
+                if (!rawItem && !rawSrv) continue;
+                if (amount <= 0 && !isCourtesy) continue;
 
                 const item = this.mapDriveItem(rawItem, rawSrv);
-                let service = String(rawSrv || (item === 'PRODUCTO' ? 'Producto Men Shop' : item === 'EGRESO' ? 'Otros' : 'Corte')).trim();
-                const svClean = normKey(service);
-                if (svClean === 'vale' || svClean.startsWith('vale ')) service = 'Vale';
-                if (svClean.includes('cortesia')) service = 'Cortesía';
+                const svOrig = String(rawSrv || '').trim();
+                const svClean = normKey(svOrig);
 
-                const mClean = normKey(rawMethod);
-                const method = (mClean.includes('dig') || mClean.includes('neq') || mClean.includes('dav') || mClean.includes('bancol') || mClean.includes('transf') || mClean.includes('qr'))
-                  ? 'DIGITAL'
-                  : 'EFECTIVO';
+                const isDigital = (
+                  mClean.includes('dig') || mClean.includes('neq') || mClean.includes('dav') ||
+                  mClean.includes('bancol') || mClean.includes('transf') || mClean.includes('qr')
+                );
+                const method = isCourtesy ? 'EFECTIVO' : (isDigital ? 'DIGITAL' : 'EFECTIVO');
 
-                const realCut = (item !== 'PRODUCTO' && item !== 'EGRESO' && service !== 'Vale' && !svClean.includes('excedente')) ? 1 : 0;
+                // 1. Transferencias internas entre Caja y Digital (no inflan ingresos ni gastos)
+                if (item === 'TRANSFERENCIA') {
+                  transfersCount++;
+                  if (svClean.includes('digital a caja')) netCajaToDigital -= amount;
+                  else netCajaToDigital += amount;
+                  continue;
+                }
+
+                // 2. Pagos de Nómina liquidados en EGRESO (descuentan Wallet sin duplicar el 60% en P&L)
+                if (item === 'EGRESO' && (svClean === 'nomina' || svClean.startsWith('nomina ') || svClean.includes('pago nomina'))) {
+                  parsedPayouts.push({
+                    id: uid('cp'),
+                    date: isoDate,
+                    barberId: 'NOMINA_DRIVE',
+                    amount,
+                    method
+                  });
+                  addedInSheet++;
+                  continue;
+                }
+
+                let service = svOrig || (item === 'PRODUCTO' ? 'Producto Men Shop' : item === 'EGRESO' ? 'Otros' : 'Corte');
+                let noteText = String(rawNote || '').trim();
+
+                if (svClean === 'vale' || svClean.startsWith('vale ')) {
+                  service = 'Vale';
+                } else if (isCourtesy) {
+                  service = 'Cortesía';
+                  if (svOrig && !svClean.includes('cortesia')) {
+                    noteText = noteText ? `Cortesía (${svOrig}) · ${noteText}` : `Cortesía: ${svOrig}`;
+                  }
+                }
+
+                let realCut = 0;
+                if (item !== 'PRODUCTO' && item !== 'EGRESO' && service !== 'Vale') {
+                  if (rawRealCut !== '' && rawRealCut !== null && rawRealCut !== undefined) {
+                    realCut = Number(rawRealCut) > 0 ? 1 : 0;
+                  } else {
+                    realCut = svClean.includes('excedente') ? 0 : 1;
+                  }
+                }
 
                 parsedRecords.push({
                   id: uid('imp'),
                   date: isoDate,
-                  time: String(map['hora'] || '12:00').slice(0, 5),
+                  time: String(rawTime || '12:00').slice(0, 5),
                   item,
                   service,
                   amount,
@@ -4673,11 +4768,11 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
                   realCut,
                   clientName: String(rawClient || '').trim(),
                   clientPhone: String(rawPhone || '').replace(/\D/g, ''),
-                  note: String(rawNote || '').trim(),
+                  note: noteText,
                   receiptImg: null
                 });
                 addedInSheet++;
-              });
+              }
 
               if (addedInSheet > 0) sheetsUsed++;
             });
@@ -4694,6 +4789,9 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
               fileName: file.name,
               records: parsedRecords,
               clients: parsedClients,
+              payouts: parsedPayouts,
+              transfersCount,
+              netCajaToDigital,
               sheetsUsed,
               totIn,
               totOut,
@@ -4708,12 +4806,15 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
               } else {
                 box.innerHTML = `
                   <div class="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/40 space-y-3">
-                    <div class="font-black text-emerald-400 text-sm">✅ Archivo leído: ${this.escape(file.name)} (${sheetsUsed} pestañas con movimientos)</div>
+                    <div class="font-black text-emerald-400 text-sm">✅ Archivo leído: ${this.escape(file.name)} (${sheetsUsed} pestaña maestra procesada)</div>
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
                       <div class="p-2.5 rounded-xl bg-white dark:bg-bb-darkCard"><div class="text-slate-400">Movimientos</div><div class="font-black text-base">${parsedRecords.length}</div></div>
-                      <div class="p-2.5 rounded-xl bg-white dark:bg-bb-darkCard"><div class="text-slate-400">Ingresos Leídos</div><div class="font-black text-emerald-400">${formatCOP(totIn)}</div></div>
-                      <div class="p-2.5 rounded-xl bg-white dark:bg-bb-darkCard"><div class="text-slate-400">Gastos Leídos</div><div class="font-black text-rose-400">${formatCOP(totOut)}</div></div>
+                      <div class="p-2.5 rounded-xl bg-white dark:bg-bb-darkCard"><div class="text-slate-400">Ingresos Brutos</div><div class="font-black text-emerald-400">${formatCOP(totIn)}</div></div>
+                      <div class="p-2.5 rounded-xl bg-white dark:bg-bb-darkCard"><div class="text-slate-400">Gastos Operativos</div><div class="font-black text-rose-400">${formatCOP(totOut)}</div></div>
                       <div class="p-2.5 rounded-xl bg-white dark:bg-bb-darkCard"><div class="text-slate-400">Rango Fechas</div><div class="font-black">${this.escape(this.driveImportDraft.minDate)} → ${this.escape(this.driveImportDraft.maxDate)}</div></div>
+                    </div>
+                    <div class="text-[11px] text-cyan-300 font-semibold">
+                      Incluye ${parsedPayouts.length} pagos de Nómina y ${transfersCount} traslados Caja ↔ Digital conciliados automáticamente sin duplicar gastos.
                     </div>
                     <div class="flex flex-col sm:flex-row gap-2 pt-1">
                       <button type="button" onclick="app.confirmDriveImport('REPLACE')" class="flex-1 py-3 px-3 rounded-xl bg-emerald-500 text-slate-950 font-black">
@@ -4736,15 +4837,20 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
 
       async confirmDriveImport(mode = 'REPLACE') {
         if (!this.driveImportDraft) return;
-        const { records, clients, maxDate } = this.driveImportDraft;
+        const { records, clients, payouts, netCajaToDigital, maxDate } = this.driveImportDraft;
         const year = Number((maxDate || getTodayISO()).split('-')[0]) || new Date().getFullYear();
 
         if (mode === 'REPLACE') {
           this.data.records = records;
+          this.data.commissionPayments = Array.isArray(payouts) ? payouts : [];
+          this.data.settings.baseDigitalBeforeNov30 = Number(netCajaToDigital) || 0;
           this.data.historicalMonths = buildEmptyHistoricalMonths(year);
           this.data.historicalServiceBreakdownJanNov = {};
         } else {
           this.data.records = [...records, ...(this.data.records || [])];
+          if (Array.isArray(payouts) && payouts.length) {
+            this.data.commissionPayments = [...payouts, ...(this.data.commissionPayments || [])];
+          }
         }
 
         if (clients && clients.length) {
@@ -4763,12 +4869,13 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         this.setWorkingDate(getTodayISO());
         this.driveImportDraft = null;
         this.closeModal();
+        this.toast('☁️ Guardando y sincronizando año completo en Supabase...', 'info');
         this.saveData(false, '📂 Nueva hoja de cálculo cargada y sincronizada');
         if (!this.demoMode) {
           await this.pushCloudState();
         }
         this.render();
-        this.toast(`✅ ${records.length} movimientos cargados y sincronizados en Supabase`, 'success');
+        this.toast(`✅ ${records.length} movimientos del año cargados y sincronizados en Supabase`, 'success');
       },
 
       downloadDriveTemplateXlsx() {
