@@ -143,13 +143,13 @@
 
   <!-- TOP OFFICIAL BRAND HEADER (SURGICAL MOBILE WRAP FIX: ZERO OVERFLOW & ZERO LOGO OVERLAP) -->
   <header class="bb-hex-bg bb-safe-header text-white border-b border-cyan-800/70 sticky top-0 z-40 shadow-lg w-full max-w-full overflow-x-hidden">
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-2.5 gap-y-2">
-      <!-- 1. Brand Identity (Always protected on Row 1 left) -->
-      <div onclick="app.handleBrandClick()" class="order-1 flex items-center gap-2.5 sm:gap-3 cursor-pointer group min-w-0 flex-1">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap xl:flex-nowrap items-center justify-between gap-x-3 gap-y-2">
+      <!-- 1. Brand Identity (Always protected on Row 1 left without shrinking into tools) -->
+      <div onclick="app.handleBrandClick()" class="order-1 flex items-center gap-2.5 sm:gap-3 cursor-pointer group min-w-0 flex-1 xl:flex-none xl:shrink-0">
         <div id="header-logo-slot" class="w-10 h-10 sm:w-12 sm:h-12 shrink-0 transition-transform group-hover:scale-105"></div>
-        <div class="min-w-0 flex-1">
+        <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
-            <h1 id="header-shop-name" class="font-display text-xl sm:text-3xl tracking-wider text-white bb-brand-title leading-none truncate">BARBA BLANCA</h1>
+            <h1 id="header-shop-name" class="font-display text-xl sm:text-3xl tracking-wider text-white bb-brand-title leading-none truncate xl:whitespace-nowrap">BARBA BLANCA</h1>
             <span id="header-shop-tagline" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded bg-white text-slate-950 font-oswald text-[10px] font-bold tracking-widest border border-slate-900 shadow-sm shrink-0">
               MEN SHOP
             </span>
@@ -160,10 +160,10 @@
         </div>
       </div>
 
-      <!-- 2. Secondary Tools Bar (Drops cleanly to Row 2 on Mobile < lg; stays inline on Desktop lg:) -->
-      <div id="header-tools-bar" class="order-3 lg:order-2 w-full lg:w-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 pt-1.5 lg:pt-0 border-t border-cyan-300/20 lg:border-t-0">
+      <!-- 2. Secondary Tools Bar (Drops cleanly to Row 2 below xl; stays inline on wide desktop) -->
+      <div id="header-tools-bar" class="order-3 xl:order-2 w-full xl:w-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 pt-1.5 xl:pt-0 border-t border-cyan-300/20 xl:border-t-0">
         <!-- Working Date (Team Only) -->
-        <div id="header-date-box" class="hidden items-center gap-1.5 bg-slate-950/35 border border-cyan-300/25 rounded-xl px-2.5 py-1.5 text-xs mr-auto sm:mr-0">
+        <div id="header-date-box" class="hidden items-center gap-1.5 bg-slate-950/35 border border-cyan-300/25 rounded-xl px-2.5 py-1.5 text-xs mr-auto sm:mr-0 shrink-0">
           <i data-lucide="calendar" class="w-3.5 h-3.5 text-amber-400 shrink-0"></i>
           <input type="date" id="global-date-input" onchange="app.setWorkingDate(this.value)"
             class="bg-transparent text-white font-bold focus:outline-none cursor-pointer text-xs min-w-0" />
@@ -171,35 +171,35 @@
 
         <!-- Supabase Cloud Sync Status Badge -->
         <button id="header-cloud-btn" onclick="app.handleCloudBadgeClick()" title="Conexión en la Nube con Supabase"
-          class="hidden items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-950/45 hover:bg-slate-950/75 border border-cyan-300/30 text-cyan-100 text-xs font-extrabold transition">
+          class="hidden items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-950/45 hover:bg-slate-950/75 border border-cyan-300/30 text-cyan-100 text-xs font-extrabold transition shrink-0">
           <span id="header-cloud-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
           <span id="header-cloud-label" class="hidden xl:inline">Modo Local</span>
         </button>
 
         <!-- Commercial White-Label Demo Mode Button (Super Admin Only - Phase 3) -->
         <button id="header-demo-btn" onclick="app.openCommercialDemoStudio()" title="Modo ¿CÓMO SE VERÍA? · Demo Marca Blanca con año aleatorio"
-          class="hidden items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-black transition shadow">
+          class="hidden items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-black transition shadow shrink-0">
           <i data-lucide="sparkles" class="w-4 h-4"></i>
           <span class="hidden xl:inline">¿Cómo se vería?</span>
         </button>
 
-        <!-- Interactive Mobile & Tablet Simulator Button (Admin Only - Section 2C) -->
-        <button id="header-sim-btn" onclick="app.openDeviceSimulator()" title="Simulador interactivo de Celular y Tablet"
-          class="hidden items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black transition shadow">
-          <i data-lucide="smartphone" class="w-4 h-4"></i>
-          <span class="hidden md:inline">Vista Móvil / Tablet</span>
-        </button>
-
         <!-- Install as WebApp (PWA) Button (Auto-hidden when already opened inside installed WebApp) -->
         <button id="header-install-btn" onclick="app.triggerPwaInstall()" title="Instalar Barba Blanca como App en tu celular o PC"
-          class="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-black transition shadow">
+          class="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-black transition shadow shrink-0">
           <i data-lucide="download" class="w-4 h-4"></i>
           <span id="header-install-label" class="hidden sm:inline">Instalar App</span>
         </button>
 
         <!-- Role-Based Interactive Guided Tour Button -->
         <button id="header-tour-btn" onclick="app.startGuidedTourForCurrentRole()" title="Iniciar Visita Guiada paso a paso"
-          class="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-slate-950/40 hover:bg-slate-950/70 border border-amber-400/45 text-amber-300 text-xs font-extrabold transition">
+          class="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-slate-950/40 hover:bg-slate-950/70 border border-amber-400/45 text-amber-300 text-xs font-extrabold transition shrink-0">
+          <i data-lucide="graduation-cap" class="w-4 h-4"></i>
+          <span id="header-tour-label" class="hidden md:inline">Guía</span>
+        </button>
+      </div>
+
+      <!-- 3. Primary Session & Quick Icons (Always top-right on Row 1) -->
+      <div class="order-2 xl:order-3 flex items-center gap-1.5 sm:gap-2 shrink-0">
           <i data-lucide="graduation-cap" class="w-4 h-4"></i>
           <span id="header-tour-label" class="hidden md:inline">Guía</span>
         </button>
@@ -4054,7 +4054,7 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
           `;
         } else if (this.adminSection === 'agenda') {
           const dayApts = (this.data.appointments || []).filter(a => a.date === this.workingDate);
-          sectionHtml = `<div class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-4 text-xs"><div class="flex flex-wrap items-center justify-between gap-2"><h3 class="font-display text-2xl text-bb-teal dark:text-amber-400">AGENDA DEL DÍA (${formatHumanDate(this.workingDate)})</h3><button onclick="app.openProductSaleModal()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black shadow transition">🛍️ + Venta Producto</button></div>${dayApts.length === 0 ? `<p class="text-slate-400 py-8 text-center font-bold">No hay citas agendadas para ${formatHumanDate(this.workingDate)}.</p>` : `<div class="grid sm:grid-cols-2 gap-3">${dayApts.map(a => { const b = this.getBarberById(a.barberId); return `<div class="p-4 rounded-2xl bg-slate-50 dark:bg-bb-darkBg border border-slate-200 dark:border-bb-darkBorder space-y-2"><div class="flex items-center justify-between gap-2"><span class="font-black text-sm truncate">${format12h(a.time)} · ${this.escape(a.clientName)}</span><span class="px-2 py-0.5 rounded-md bg-amber-400/20 text-amber-400 font-black text-[10px] shrink-0">${this.escape(a.status)}</span></div><div class="text-slate-400">${this.escape(a.serviceName)} con <b>${this.escape(b?.name || a.barberId)}</b> · ${formatCOP(a.price)}</div><div class="flex flex-wrap gap-2 pt-1">${a.status !== 'Completada' ? `<button onclick="app.chargeAppointmentNow('${a.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-black">✓ Cobrar en Caja</button><button onclick="app.updateAppointmentStatus('${a.id}','Cancelada')" class="px-3 py-1.5 rounded-xl bg-red-500/20 text-red-400 font-bold">Cancelar</button>` : ''}</div></div>`; }).join('')}</div>`}</div>`;
+          sectionHtml = `<div class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-4 text-xs"><h3 class="font-display text-2xl text-bb-teal dark:text-amber-400">AGENDA DEL DÍA (${formatHumanDate(this.workingDate)})</h3>${dayApts.length === 0 ? `<p class="text-slate-400 py-8 text-center font-bold">No hay citas agendadas para ${formatHumanDate(this.workingDate)}.</p>` : `<div class="grid sm:grid-cols-2 gap-3">${dayApts.map(a => { const b = this.getBarberById(a.barberId); return `<div class="p-4 rounded-2xl bg-slate-50 dark:bg-bb-darkBg border border-slate-200 dark:border-bb-darkBorder space-y-2"><div class="flex items-center justify-between gap-2"><span class="font-black text-sm truncate">${format12h(a.time)} · ${this.escape(a.clientName)}</span><span class="px-2 py-0.5 rounded-md bg-amber-400/20 text-amber-400 font-black text-[10px] shrink-0">${this.escape(a.status)}</span></div><div class="text-slate-400">${this.escape(a.serviceName)} con <b>${this.escape(b?.name || a.barberId)}</b> · ${formatCOP(a.price)}</div><div class="flex flex-wrap gap-2 pt-1">${a.status !== 'Completada' ? `<button onclick="app.chargeAppointmentNow('${a.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-black">✓ Cobrar en Caja</button><button onclick="app.updateAppointmentStatus('${a.id}','Cancelada')" class="px-3 py-1.5 rounded-xl bg-red-500/20 text-red-400 font-bold">Cancelar</button>` : ''}</div></div>`; }).join('')}</div>`}</div>`;
         } else if (this.adminSection === 'caja') {
           const firstPrdPrice = Number((this.data.inventory || [])[0]?.price) || 0;
           sectionHtml = `<div class="grid md:grid-cols-3 gap-4 text-xs"><form onsubmit="app.saveOpeningCash(event)" class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3"><h3 class="font-display text-2xl text-amber-400">💵 BASE APERTURA CAJA</h3><input id="inp-open-cash" type="number" value="${wallet.openingCash}" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-black" /><button type="submit" class="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black">Guardar Base de Hoy</button></form><form onsubmit="app.submitAdminProductSale(event)" class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3"><h3 class="font-display text-2xl text-cyan-400">🛍️ VENTA MEN SHOP</h3><select id="adm-prd-id" onchange="app.syncCajaProductPrice()" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold">${(this.data.inventory || []).map(p => `<option value="${p.id}">${this.escape(p.name)} (${formatCOP(p.price)} · Stock: ${p.stock})</option>`).join('')}</select><div class="grid grid-cols-2 gap-2"><input id="adm-prd-qty" type="number" min="1" value="1" oninput="app.syncCajaProductPrice()" placeholder="Cant." class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-black" /><input id="adm-prd-amt" type="number" min="0" value="${firstPrdPrice}" placeholder="Total COP" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-black" /></div><div class="grid grid-cols-2 gap-2"><select id="adm-prd-method" class="px-2 py-2 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold"><option value="EFECTIVO">Efectivo</option><option value="DIGITAL">Digital</option></select><input id="adm-prd-note" type="text" placeholder="Nota / Cliente" class="px-2 py-2 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold" /></div><button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-black">Registrar Venta Producto</button></form><form onsubmit="app.submitAdminExpense(event)" class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3"><h3 class="font-display text-2xl text-rose-400">📉 REGISTRAR EGRESO / GASTO</h3><select id="adm-exp-cat" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold">${EXPENSE_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('')}</select><input id="adm-exp-amt" type="number" required placeholder="Valor COP" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-black" /><div class="grid grid-cols-2 gap-2"><select id="adm-exp-method" class="px-2 py-2 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold"><option value="EFECTIVO">Efectivo</option><option value="DIGITAL">Digital</option></select><input id="adm-exp-note" type="text" placeholder="Detalle" class="px-2 py-2 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold" /></div><button type="submit" class="w-full py-2.5 rounded-xl bg-rose-500 text-white font-black">Guardar Gasto</button></form></div>`;
@@ -4567,9 +4567,6 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
 
         const notifBtn = document.getElementById('header-notif-btn');
         if (notifBtn) notifBtn.classList.toggle('hidden', !isTeam);
-
-        const simBtn = document.getElementById('header-sim-btn');
-        if (simBtn) { simBtn.classList.toggle('hidden', !isAdmin || this.isSimChild); simBtn.classList.toggle('flex', isAdmin && !this.isSimChild); }
 
         const demoBtn = document.getElementById('header-demo-btn');
         if (demoBtn) { demoBtn.classList.toggle('hidden', !isSuper || this.isSimChild); demoBtn.classList.toggle('flex', isSuper && !this.isSimChild); }
