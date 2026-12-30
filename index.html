@@ -2,7 +2,7 @@
 <html lang="es" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>BARBA BLANCA · Men Shop — Gestión Local & Reservas</title>
   <meta name="description" content="BARBA BLANCA · Men Shop — Reservas online, Tarjeta VIP 3D de 8 sellos y gestión integral de barbería." />
   <meta name="theme-color" content="#0F4C64" />
@@ -50,10 +50,20 @@
     };
   </script>
   <style>
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
     body {
       font-family: 'Plus Jakarta Sans', sans-serif;
       font-variant-numeric: tabular-nums;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
     }
+    header.bb-safe-header {
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     /* Official Honeycomb Hexagonal Pattern from Barba Blanca Banner & Cards */
     .bb-hex-bg {
       background-color: #0F4C64;
@@ -130,32 +140,32 @@
     </div>
   </div>
 
-  <!-- TOP OFFICIAL BRAND HEADER -->
-  <header class="bb-hex-bg text-white border-b border-cyan-800/70 sticky top-0 z-40 shadow-lg">
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3">
-      <!-- Brand Identity -->
-      <div onclick="app.handleBrandClick()" class="flex items-center gap-3 cursor-pointer group min-w-0">
-        <div id="header-logo-slot" class="w-11 h-11 sm:w-12 sm:h-12 shrink-0 transition-transform group-hover:scale-105"></div>
-        <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <h1 id="header-shop-name" class="font-display text-2xl sm:text-3xl tracking-wider text-white bb-brand-title leading-none truncate">BARBA BLANCA</h1>
-            <span id="header-shop-tagline" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded bg-white text-slate-950 font-oswald text-[10px] font-bold tracking-widest border border-slate-900 shadow-sm">
+  <!-- TOP OFFICIAL BRAND HEADER (SURGICAL MOBILE WRAP FIX: ZERO OVERFLOW & ZERO LOGO OVERLAP) -->
+  <header class="bb-hex-bg bb-safe-header text-white border-b border-cyan-800/70 sticky top-0 z-40 shadow-lg w-full max-w-full overflow-x-hidden">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-2.5 gap-y-2">
+      <!-- 1. Brand Identity (Always protected on Row 1 left) -->
+      <div onclick="app.handleBrandClick()" class="order-1 flex items-center gap-2.5 sm:gap-3 cursor-pointer group min-w-0 flex-1">
+        <div id="header-logo-slot" class="w-10 h-10 sm:w-12 sm:h-12 shrink-0 transition-transform group-hover:scale-105"></div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2 min-w-0">
+            <h1 id="header-shop-name" class="font-display text-xl sm:text-3xl tracking-wider text-white bb-brand-title leading-none truncate">BARBA BLANCA</h1>
+            <span id="header-shop-tagline" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded bg-white text-slate-950 font-oswald text-[10px] font-bold tracking-widest border border-slate-900 shadow-sm shrink-0">
               MEN SHOP
             </span>
           </div>
-          <p id="header-shop-slogan" class="font-oswald text-[10px] sm:text-xs uppercase tracking-wider text-amber-400 bb-slogan-stroke truncate">
+          <p id="header-shop-slogan" class="font-oswald text-[9px] sm:text-xs uppercase tracking-wider text-amber-400 bb-slogan-stroke truncate">
             “PARA HOMBRES QUE DOMINAN SU IMAGEN”
           </p>
         </div>
       </div>
 
-      <!-- Right Controls: Working Date + Notifs + Theme + Team Login -->
-      <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+      <!-- 2. Secondary Tools Bar (Drops cleanly to Row 2 on Mobile < lg; stays inline on Desktop lg:) -->
+      <div id="header-tools-bar" class="order-3 lg:order-2 w-full lg:w-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 pt-1.5 lg:pt-0 border-t border-cyan-300/20 lg:border-t-0">
         <!-- Working Date (Team Only) -->
-        <div id="header-date-box" class="hidden lg:flex items-center gap-1.5 bg-slate-950/35 border border-cyan-300/25 rounded-xl px-2.5 py-1.5 text-xs">
-          <i data-lucide="calendar" class="w-3.5 h-3.5 text-amber-400"></i>
+        <div id="header-date-box" class="hidden items-center gap-1.5 bg-slate-950/35 border border-cyan-300/25 rounded-xl px-2.5 py-1.5 text-xs mr-auto sm:mr-0">
+          <i data-lucide="calendar" class="w-3.5 h-3.5 text-amber-400 shrink-0"></i>
           <input type="date" id="global-date-input" onchange="app.setWorkingDate(this.value)"
-            class="bg-transparent text-white font-bold focus:outline-none cursor-pointer text-xs" />
+            class="bg-transparent text-white font-bold focus:outline-none cursor-pointer text-xs min-w-0" />
         </div>
 
         <!-- Supabase Cloud Sync Status Badge -->
@@ -179,14 +189,7 @@
           <span class="hidden md:inline">Vista Móvil / Tablet</span>
         </button>
 
-        <!-- Real-Time Notifications Bell (Team Only) -->
-        <button id="header-notif-btn" onclick="app.toggleNotifDrawer(true)" title="Notificaciones en tiempo real"
-          class="hidden relative p-2 sm:p-2.5 rounded-xl bg-slate-950/35 hover:bg-slate-950/55 border border-cyan-300/25 text-white transition">
-          <i data-lucide="bell" class="w-4 h-4 sm:w-5 sm:h-5"></i>
-          <span id="notif-badge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-extrabold items-center justify-center shadow">0</span>
-        </button>
-
-        <!-- Install as WebApp (PWA) Button -->
+        <!-- Install as WebApp (PWA) Button (Auto-hidden when already opened inside installed WebApp) -->
         <button id="header-install-btn" onclick="app.triggerPwaInstall()" title="Instalar Barba Blanca como App en tu celular o PC"
           class="flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-black transition shadow">
           <i data-lucide="download" class="w-4 h-4"></i>
@@ -199,6 +202,16 @@
           <i data-lucide="graduation-cap" class="w-4 h-4"></i>
           <span id="header-tour-label" class="hidden md:inline">Guía</span>
         </button>
+      </div>
+
+      <!-- 3. Primary Session & Quick Icons (Always top-right on Row 1) -->
+      <div class="order-2 lg:order-3 flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <!-- Real-Time Notifications Bell (Team Only) -->
+        <button id="header-notif-btn" onclick="app.toggleNotifDrawer(true)" title="Notificaciones en tiempo real"
+          class="hidden relative p-2 sm:p-2.5 rounded-xl bg-slate-950/35 hover:bg-slate-950/55 border border-cyan-300/25 text-white transition">
+          <i data-lucide="bell" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+          <span id="notif-badge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-extrabold items-center justify-center shadow">0</span>
+        </button>
 
         <!-- Light / Dark Theme Toggle -->
         <button onclick="app.toggleTheme()" title="Cambiar Modo Claro / Modo Oscuro"
@@ -209,23 +222,24 @@
 
         <!-- Public Corner Team Login Button -->
         <button id="team-login-btn" onclick="app.openTeamLoginModal()"
-          class="flex items-center gap-1.5 bg-slate-950/60 hover:bg-slate-950 text-amber-300 border border-amber-400/50 rounded-xl px-3 py-2 text-xs font-extrabold shadow transition">
+          class="flex items-center gap-1.5 bg-slate-950/60 hover:bg-slate-950 text-amber-300 border border-amber-400/50 rounded-xl px-2.5 sm:px-3 py-2 text-xs font-extrabold shadow transition">
           <i data-lucide="lock" class="w-3.5 h-3.5"></i>
-          <span>Acceso Equipo</span>
+          <span class="hidden xs:inline sm:inline">Acceso Equipo</span>
+          <span class="sm:hidden">Equipo</span>
         </button>
 
         <!-- Active Team Session Pill -->
         <div id="active-profile-pill" class="hidden items-center gap-1.5 bg-slate-950/55 border border-amber-400/50 rounded-xl pl-2 pr-1.5 py-1">
           <img id="active-profile-avatar" src="" alt="" class="hidden w-6 h-6 rounded-lg object-cover border border-amber-400" />
-          <span id="active-profile-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
-          <span id="active-profile-name" class="text-xs font-extrabold text-white max-w-[95px] sm:max-w-[140px] truncate">SUPER ADMIN</span>
+          <span id="active-profile-dot" class="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-amber-400 shrink-0"></span>
+          <span id="active-profile-name" class="text-[11px] sm:text-xs font-extrabold text-white max-w-[78px] sm:max-w-[140px] truncate">SUPER ADMIN</span>
           <button id="btn-switch-station" onclick="app.openSuperAdminSwitchModal()" title="Cambiar de estación"
-            class="px-2 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-extrabold transition flex items-center gap-1">
+            class="px-1.5 sm:px-2 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-extrabold transition flex items-center gap-1 shrink-0">
             <i data-lucide="repeat" class="w-3 h-3"></i>
             <span class="hidden sm:inline">Estación</span>
           </button>
           <button onclick="app.logoutSession()" title="Cerrar sesión y volver a Portada Cliente"
-            class="p-1.5 rounded-lg bg-red-500/20 hover:bg-red-500 hover:text-white text-red-200 transition">
+            class="p-1.5 rounded-lg bg-red-500/20 hover:bg-red-500 hover:text-white text-red-200 transition shrink-0">
             <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
           </button>
         </div>
@@ -234,13 +248,13 @@
   </header>
 
   <!-- DISMISSIBLE ROLE WELCOME TOUR BANNER -->
-  <div id="role-tour-welcome" class="hidden max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3.5"></div>
+  <div id="role-tour-welcome" class="hidden max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3.5 min-w-0"></div>
 
   <!-- MAIN CONTENT WORKSPACE -->
-  <main id="app-root" class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5"></main>
+  <main id="app-root" class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-5 min-w-0 overflow-x-hidden"></main>
 
   <!-- OFFICIAL FOOTER -->
-  <footer class="border-t border-slate-200 dark:border-bb-darkBorder bg-white/85 dark:bg-bb-darkCard/85 mt-auto">
+  <footer class="border-t border-slate-200 dark:border-bb-darkBorder bg-white/85 dark:bg-bb-darkCard/85 mt-auto w-full max-w-full overflow-x-hidden">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
       <div class="flex flex-wrap items-center justify-center sm:justify-start gap-3">
         <span id="footer-shop-name" class="font-extrabold text-bb-teal dark:text-amber-400">BARBA BLANCA · MEN SHOP</span>
@@ -248,7 +262,7 @@
         <span id="footer-shop-phone">📲 WhatsApp: 305 356 4256</span>
         <span id="footer-shop-social">@barbablanca.menshop</span>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center justify-center gap-2">
         <span class="px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-600 dark:text-amber-300 font-bold">20% DTO Clientes Nuevos</span>
         <span class="px-2 py-0.5 rounded-full bg-bb-teal/15 text-bb-teal dark:bg-cyan-400/15 dark:text-cyan-300 font-bold">8 Sellos = 1 Servicio Gratis</span>
       </div>
@@ -280,14 +294,10 @@
 
   <!-- INTERACTIVE MOBILE & TABLET SIMULATOR STUDIO (ADMIN ONLY - SECTION 2C) -->
   <div id="device-sim-overlay" class="fixed inset-0 bg-slate-950/95 backdrop-blur-md z-50 hidden flex-col text-white select-none">
-    <!-- Top Simulator Controls Bar -->
     <div id="device-sim-toolbar" class="border-b border-cyan-800/60 bg-slate-900/95 px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs"></div>
-
-    <!-- Center Responsive Hardware Stage -->
     <div id="device-sim-stage" class="flex-1 overflow-auto flex items-center justify-center p-3 sm:p-5">
       <div id="sim-scale-wrapper" class="relative flex items-start justify-start transition-all duration-200">
         <div id="sim-hardware-bezel" class="bg-slate-950 border-[6px] border-slate-700 shadow-[0_25px_70px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden ring-2 ring-amber-400/35 transition-all duration-300" style="transform-origin: top left;">
-          <!-- Realistic Device Status Bar & Dynamic Notch -->
           <div class="h-7 bg-slate-950 text-slate-200 px-4 flex items-center justify-between text-[11px] font-bold shrink-0 border-b border-slate-800/80">
             <span id="sim-status-clock">9:41</span>
             <div class="w-20 h-3.5 rounded-full bg-black border border-slate-800 flex items-center justify-center gap-1.5">
@@ -299,13 +309,9 @@
               <span>100% 🔋</span>
             </div>
           </div>
-
-          <!-- Live Interactive App Viewport (Real Breakpoints) -->
           <div class="flex-1 w-full bg-white dark:bg-bb-darkBg overflow-hidden relative">
             <iframe id="bb-sim-iframe" name="bb_sim_frame" title="Simulador Móvil y Tablet Barba Blanca" class="w-full h-full border-0 bg-transparent"></iframe>
           </div>
-
-          <!-- Hardware Home Gesture Indicator -->
           <div class="h-4 bg-slate-950 flex items-center justify-center shrink-0 border-t border-slate-800/70">
             <div class="w-28 h-1 rounded-full bg-slate-500/70"></div>
           </div>
@@ -515,19 +521,15 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
                 <stop offset="100%" stop-color="${pal.primaryDark}"/>
               </linearGradient>
             </defs>
-            <!-- Crossed Shears Behind Crest -->
             <g stroke="#05080B" stroke-width="4" stroke-linecap="round">
               <line x1="48" y1="38" x2="192" y2="182" stroke="${pal.accent}" stroke-width="8"/>
               <line x1="192" y1="38" x2="48" y2="182" stroke="${pal.accent}" stroke-width="8"/>
               <circle cx="44" cy="34" r="14" fill="none" stroke="${pal.accent}" stroke-width="6"/>
               <circle cx="196" cy="34" r="14" fill="none" stroke="${pal.accent}" stroke-width="6"/>
             </g>
-            <!-- Luxury Barber Shield -->
             <path d="M 120 26 L 182 52 L 182 118 C 182 156, 154 182, 120 196 C 86 182, 58 156, 58 118 L 58 52 Z"
               fill="url(#wlShieldGrad)" stroke="${pal.accent}" stroke-width="6"/>
-            <!-- Crown Icon -->
             <path d="M 98 72 L 108 58 L 120 70 L 132 58 L 142 72 Z" fill="${pal.accent}"/>
-            <!-- Dynamic Prospect Initials -->
             <text x="120" y="136" text-anchor="middle" font-family="Bebas Neue, Oswald, sans-serif" font-weight="800" font-size="64" fill="#FFFFFF" letter-spacing="3">${initials}</text>
             ${withRibbon ? `
               <rect x="34" y="204" width="172" height="28" rx="7" fill="#FFFFFF" stroke="#05080B" stroke-width="4"/>
@@ -544,11 +546,9 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         <svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg" class="w-full h-full drop-shadow">
           <!-- Open 90-Degree Crossed Golden Barber Shears (Exact match to Logo2 & Logo3) -->
           <g stroke="#05080B" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round">
-            <!-- Vertical Shear: Curved Finger Tang + Upper Oval Ring + Lower Blade -->
             <path d="M 114 86 L 111 71 C 95 64, 95 28, 116 22 C 123 20, 127 10, 136 6 C 140 9, 131 17, 130 23 C 147 30, 146 64, 128 71 L 126 86 Z" fill="#F39A00"/>
             <ellipse cx="120" cy="47" rx="13" ry="17" fill="#0F4C64"/>
             <path d="M 114 170 L 120 226 C 124 224, 126 218, 126 210 L 125 170 Z" fill="#F39A00"/>
-            <!-- Horizontal Shear: Left Thumb Ring + Right Straight Blade -->
             <path d="M 90 126 L 73 127 C 66 110, 16 110, 16 132 C 16 154, 66 154, 73 138 L 90 138 Z" fill="#F39A00"/>
             <ellipse cx="44" cy="132" rx="18" ry="12.5" fill="#0F4C64"/>
             <path d="M 148 126 L 220 131 C 225 132, 228 135, 229 138 L 148 138 Z" fill="#F39A00"/>
@@ -810,45 +810,6 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
       return canvas.toDataURL('image/jpeg', 0.72);
     }
 
-    function createSampleCutDataURL(title, subtitle, accentHex = '#F39A00') {
-      const badgeLabel = (window.app && window.app.data && window.app.data.settings && window.app.data.settings.shopName)
-        ? window.app.data.settings.shopName.slice(0, 16).toUpperCase()
-        : 'BARBA BLANCA VIP';
-      const canvas = document.createElement('canvas');
-      canvas.width = 400;
-      canvas.height = 290;
-      const ctx = canvas.getContext('2d');
-      const grad = ctx.createLinearGradient(0, 0, 400, 290);
-      grad.addColorStop(0, '#071620');
-      grad.addColorStop(1, '#0F4C64');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 400, 290);
-      ctx.strokeStyle = 'rgba(243, 154, 0, 0.22)';
-      ctx.lineWidth = 2;
-      for (let i = -30; i < 430; i += 44) {
-        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 80, 290); ctx.stroke();
-      }
-      ctx.fillStyle = accentHex;
-      ctx.fillRect(22, 20, 138, 24);
-      ctx.fillStyle = '#071620';
-      ctx.font = 'bold 11px sans-serif';
-      ctx.fillText(badgeLabel, 29, 36);
-      ctx.beginPath();
-      ctx.arc(200, 130, 50, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(255,255,255,0.09)';
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = accentHex;
-      ctx.stroke();
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 21px sans-serif';
-      ctx.fillText(title, 22, 232);
-      ctx.fillStyle = '#BAE6FD';
-      ctx.font = '13px sans-serif';
-      ctx.fillText(subtitle, 22, 256);
-      return canvas.toDataURL('image/jpeg', 0.76);
-    }
-
     // =========================================================================
     // 3. CLEAN PRODUCTION SEED (READY TO START FROM TODAY OR IMPORT DRIVE)
     // =========================================================================
@@ -1006,6 +967,45 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
       };
     }
 
+    function createSampleCutDataURL(title, subtitle, accentHex = '#F39A00') {
+      const badgeLabel = (window.app && window.app.data && window.app.data.settings && window.app.data.settings.shopName)
+        ? window.app.data.settings.shopName.slice(0, 16).toUpperCase()
+        : 'BARBA BLANCA VIP';
+      const canvas = document.createElement('canvas');
+      canvas.width = 400;
+      canvas.height = 290;
+      const ctx = canvas.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 400, 290);
+      grad.addColorStop(0, '#071620');
+      grad.addColorStop(1, '#0F4C64');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 400, 290);
+      ctx.strokeStyle = 'rgba(243, 154, 0, 0.22)';
+      ctx.lineWidth = 2;
+      for (let i = -30; i < 430; i += 44) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 80, 290); ctx.stroke();
+      }
+      ctx.fillStyle = accentHex;
+      ctx.fillRect(22, 20, 138, 24);
+      ctx.fillStyle = '#071620';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.fillText(badgeLabel, 29, 36);
+      ctx.beginPath();
+      ctx.arc(200, 130, 50, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.09)';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = accentHex;
+      ctx.stroke();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 21px sans-serif';
+      ctx.fillText(title, 22, 232);
+      ctx.fillStyle = '#BAE6FD';
+      ctx.font = '13px sans-serif';
+      ctx.fillText(subtitle, 22, 256);
+      return canvas.toDataURL('image/jpeg', 0.76);
+    }
+
     // =========================================================================
     // 3B. PHASE 3: WHITE-LABEL RANDOM FULL-YEAR DEMO GENERATOR (100% ISOLATED)
     // =========================================================================
@@ -1084,7 +1084,6 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         { id: 'srv_m_semi', name: 'Semipermanente', price: 42000, duration: 60, role: 'manicure', realCut: 1, icon: '✨' }
       ];
 
-      // Pick 2 distinct random months in Jan-Nov to demonstrate Red-Numbers Alerts
       const redMonth1 = randInt(2, 5);
       const redMonth2 = randInt(7, 10);
       const monthNamesUpper = ['ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE'];
@@ -1186,7 +1185,6 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         MANICURE: buildBreakdown(totalCutsJanNov.MANICURE, totalProdJanNov.MANICURE, true)
       };
 
-      // Detailed transactions for Nov 30 - Dec 08 so Daily, Weekly, and December KPIs shine
       const demoDates = ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-08'];
       const barberSrvPool = [
         { name: 'Corte Ejecutivo', price: 30000 },
@@ -1222,7 +1220,6 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
             receiptImg: null
           });
         }
-        // Add 1 product sale & 1 minor operational expense per day
         const prdPick = pick([
           { name: 'Cera Mate Premium', price: 42000 },
           { name: 'Tónico Crecimiento Barba', price: 55000 },
@@ -1240,7 +1237,6 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         });
       });
 
-      // Add 1 Rent expense in Dec so expenses look realistic, and 1 sample Vale
       records.push({
         id: uid('drent'), date: '2026-12-02', time: '10:00', item: 'EGRESO',
         service: 'Pago Arriendo', amount: 1450000, method: 'DIGITAL',
@@ -1363,7 +1359,7 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         client: null,
         channel: null,
         pollTimer: null,
-        status: 'LOCAL', // 'LOCAL' | 'CONNECTING' | 'ONLINE' | 'KEY_ERROR' | 'ERROR'
+        status: 'LOCAL',
         lastSync: '',
         lastSentStamp: '',
         lastRemoteUpdatedAt: '',
@@ -1374,10 +1370,10 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
 
       simStudio: {
         open: false,
-        device: 'phone',      // 'phone' | 'android' | 'tablet'
+        device: 'phone',
         landscape: false,
-        zoom: 'auto',         // 'auto' | '1'
-        viewMode: 'PUBLIC',   // 'PUBLIC' | 'BARBER' | 'ADMIN'
+        zoom: 'auto',
+        viewMode: 'PUBLIC',
         barberId: 'BARBER1'
       },
 
@@ -1440,7 +1436,7 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
       pwa: {
         deferredPrompt: null,
         isStandalone: false,
-        platform: 'desktop', // 'ios' | 'android' | 'desktop'
+        platform: 'desktop',
         icon192: '',
         icon512: '',
         manifestBlobUrl: '',
@@ -1470,11 +1466,13 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
           this.data = window.parent.app.data;
           this.workingDate = window.parent.app.workingDate;
           this.applyBrandThemeCSS();
-          this.applySimulatedView(window.parent.app.simStudio, false);
+          if (typeof this.applySimulatedView === 'function') {
+            this.applySimulatedView(window.parent.app.simStudio, false);
+          }
         } else {
           this.applyBrandThemeCSS();
           window.addEventListener('resize', () => {
-            if (this.simStudio.open) this.updateSimulatorBezel();
+            if (this.simStudio.open && typeof this.updateSimulatorBezel === 'function') this.updateSimulatorBezel();
           });
         }
 
@@ -1513,7 +1511,7 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
           } catch (e) {
             console.warn('Demo storage reset:', e);
           }
-          this.data = buildRandomWhiteLabelDemoSeed();
+          this.data = typeof buildRandomWhiteLabelDemoSeed === 'function' ? buildRandomWhiteLabelDemoSeed() : buildBarbaBlanca2026Seed();
           localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(this.data));
           return;
         }
@@ -1867,7 +1865,10 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         else if (/Android/i.test(ua)) this.pwa.platform = 'android';
         else this.pwa.platform = 'desktop';
 
-        this.pwa.isStandalone = window.matchMedia('(display-mode: standalone)').matches || Boolean(window.navigator.standalone);
+        this.pwa.isStandalone =
+          window.matchMedia('(display-mode: standalone)').matches ||
+          window.matchMedia('(display-mode: fullscreen)').matches ||
+          Boolean(window.navigator.standalone);
         this.pwa.icon192 = this.generatePwaIconDataUrl(192);
         this.pwa.icon512 = this.generatePwaIconDataUrl(512);
 
@@ -1898,6 +1899,11 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         window.addEventListener('beforeinstallprompt', (e) => {
           e.preventDefault();
           this.pwa.deferredPrompt = e;
+        });
+        window.addEventListener('appinstalled', () => {
+          this.pwa.isStandalone = true;
+          this.pwa.deferredPrompt = null;
+          this.render();
         });
       },
 
@@ -2300,7 +2306,7 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         if (barber) {
           this.session = { type: 'BARBER', role: 'BARBER', barberId: barber.id, username: barber.username };
           this.barberTab = 'registrar';
-          this.initBarberPosDraft(barber);
+          if (typeof this.initBarberPosDraft === 'function') this.initBarberPosDraft(barber);
           this.closeModal();
           this.render();
           this.toast(`Bienvenido a tu estación, ${barber.name}`, 'success');
@@ -2357,7 +2363,7 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         } else if (target === 'BARBER' && barberId) {
           const b = this.getBarberById(barberId);
           this.session = { type: 'BARBER', role: 'BARBER', barberId, username: b?.username || barberId, impersonatedBySuper: true };
-          if (b) this.initBarberPosDraft(b);
+          if (b && typeof this.initBarberPosDraft === 'function') this.initBarberPosDraft(b);
         }
         this.render();
       },
@@ -2595,11 +2601,11 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         const stampsCount = vipClient ? Number(vipClient.stamps) || 0 : 0;
 
         return `
-          <div class="space-y-6">
+          <div class="space-y-6 min-w-0">
             <!-- HERO BANNER -->
-            <section id="tour-public-hero" class="bb-hex-bg rounded-3xl p-5 sm:p-8 text-white border border-cyan-500/30 shadow-xl">
+            <section id="tour-public-hero" class="bb-hex-bg rounded-3xl p-5 sm:p-8 text-white border border-cyan-500/30 shadow-xl overflow-hidden">
               <div class="grid md:grid-cols-12 gap-6 items-center">
-                <div class="md:col-span-8 space-y-3">
+                <div class="md:col-span-8 space-y-3 min-w-0">
                   <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-black">
                     <span>💈 RESERVAS ONLINE · 9:00 AM A 7:20 PM</span>
                   </div>
@@ -2624,7 +2630,7 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
               <!-- PROMOTIONS STRIP -->
               <div class="grid sm:grid-cols-3 gap-3 mt-6">
                 ${(this.data.promotions || []).filter(p => p.active !== false).map(p => `
-                  <div class="p-3.5 rounded-2xl bg-slate-950/45 border border-cyan-300/25">
+                  <div class="p-3.5 rounded-2xl bg-slate-950/45 border border-cyan-300/25 min-w-0">
                     <span class="inline-block px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[10px] font-black mb-1">${this.escape(p.badge)}</span>
                     <h4 class="font-display text-lg tracking-wide text-white leading-tight">${this.escape(p.title)}</h4>
                     <p class="text-[11px] text-cyan-100 mt-0.5">${this.escape(p.subtitle)}</p>
@@ -2634,10 +2640,10 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
             </section>
 
             <!-- MAIN GRID: BOOKING ENGINE + 3D VIP CARD -->
-            <div class="grid lg:grid-cols-12 gap-6">
+            <div class="grid lg:grid-cols-12 gap-6 min-w-0">
               <!-- 4-STEP ONLINE BOOKING -->
-              <section id="booking-section" class="lg:col-span-7 bg-white dark:bg-bb-darkCard rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-bb-darkBorder shadow-sm space-y-5">
-                <div class="flex items-center justify-between">
+              <section id="booking-section" class="lg:col-span-7 min-w-0 bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-6 border border-slate-200 dark:border-bb-darkBorder shadow-sm space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 class="font-display text-2xl sm:text-3xl text-bb-teal dark:text-amber-400 leading-none">AGENDA TU TURNO EN 4 PASOS</h3>
                     <p class="text-xs text-slate-500 dark:text-slate-400">Sin filas · Confirmación inmediata</p>
@@ -2657,8 +2663,8 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
                       const displayP = this.clientPortal.isNewClient ? Math.round(sv.price * 0.8) : sv.price;
                       return `
                         <button type="button" onclick="app.selectPortalService('${sv.id}')"
-                          class="p-2.5 rounded-2xl border text-left transition ${active ? 'border-amber-400 bg-amber-400/15 ring-2 ring-amber-400/40' : 'border-slate-200 dark:border-bb-darkBorder hover:border-cyan-400'}">
-                          <div class="flex items-center justify-between text-xs font-black">
+                          class="min-w-0 p-2.5 rounded-2xl border text-left transition ${active ? 'border-amber-400 bg-amber-400/15 ring-2 ring-amber-400/40' : 'border-slate-200 dark:border-bb-darkBorder hover:border-cyan-400'}">
+                          <div class="flex items-center justify-between text-xs font-black min-w-0">
                             <span class="truncate">${this.escape(sv.icon || '✂️')} ${this.escape(sv.name)}</span>
                           </div>
                           <div class="text-xs font-extrabold text-bb-teal dark:text-amber-300 mt-1">${formatCOP(displayP)}</div>
@@ -2677,13 +2683,13 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
                       const active = b.id === selectedBarber.id;
                       return `
                         <button type="button" onclick="app.selectPortalBarber('${b.id}')"
-                          class="p-3 rounded-2xl border flex items-center gap-3 text-left transition ${active ? 'border-amber-400 bg-amber-400/15 ring-2 ring-amber-400/40' : 'border-slate-200 dark:border-bb-darkBorder hover:border-cyan-400'}">
+                          class="min-w-0 p-3 rounded-2xl border flex items-center gap-3 text-left transition ${active ? 'border-amber-400 bg-amber-400/15 ring-2 ring-amber-400/40' : 'border-slate-200 dark:border-bb-darkBorder hover:border-cyan-400'}">
                           ${b.photo
                             ? `<img src="${b.photo}" class="w-11 h-11 rounded-xl object-cover border border-amber-400 shrink-0" />`
                             : `<div class="w-11 h-11 rounded-xl flex items-center justify-center font-display text-xl text-slate-950 shrink-0" style="background:${b.color || '#F39A00'}">${this.escape(b.name.slice(0, 2).toUpperCase())}</div>`}
-                          <div class="min-w-0">
+                          <div class="min-w-0 flex-1">
                             <div class="font-black text-xs sm:text-sm truncate">${this.escape(b.name)}</div>
-                            <div class="text-[11px] text-amber-600 dark:text-amber-300 font-bold">${this.escape(b.roleLabel || 'Profesional')}</div>
+                            <div class="text-[11px] text-amber-600 dark:text-amber-300 font-bold truncate">${this.escape(b.roleLabel || 'Profesional')}</div>
                             <div class="text-[10px] text-slate-400 truncate">${this.escape(b.bio || '')}</div>
                           </div>
                         </button>
@@ -2724,11 +2730,11 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
                   <div class="text-xs font-black uppercase tracking-wider text-slate-400">4. Tus Datos de Reserva</div>
                   <div class="grid sm:grid-cols-3 gap-2.5 text-xs">
                     <input id="bk-client-name" type="text" required placeholder="Tu nombre completo *"
-                      class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold" />
+                      class="w-full min-w-0 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold" />
                     <input id="bk-client-phone" type="tel" required placeholder="WhatsApp (ej: 3001234567) *"
-                      class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold" />
+                      class="w-full min-w-0 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold" />
                     <input id="bk-client-bday" type="text" placeholder="Cumpleaños MM-DD (opcional)"
-                      class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold" />
+                      class="w-full min-w-0 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold" />
                   </div>
                   <button type="submit" class="w-full py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm shadow-lg transition">
                     ✅ Confirmar Cita · ${this.escape(selectedSrv.name)} (${formatCOP(finalPrice)})
@@ -2737,22 +2743,22 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
               </section>
 
               <!-- 3D INTERACTIVE VIP CARD + MEN SHOP SHOWCASE -->
-              <div class="lg:col-span-5 space-y-6">
-                <section id="vip-card-section" class="bg-white dark:bg-bb-darkCard rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-bb-darkBorder shadow-sm space-y-4">
-                  <div class="flex items-center justify-between">
+              <div class="lg:col-span-5 min-w-0 space-y-6">
+                <section id="vip-card-section" class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-6 border border-slate-200 dark:border-bb-darkBorder shadow-sm space-y-4">
+                  <div class="flex items-center justify-between gap-2">
                     <div>
                       <h3 class="font-display text-2xl text-bb-teal dark:text-amber-400 leading-none">💀 TARJETA VIP 3D · 8 SELLOS</h3>
                       <p class="text-[11px] text-slate-500 dark:text-slate-400">Completa 8 sellos y tu corte #9 es GRATIS</p>
                     </div>
-                    <button type="button" onclick="app.flipVipCard()" class="px-3 py-1.5 rounded-xl bg-amber-400/20 text-amber-600 dark:text-amber-300 text-xs font-black">
+                    <button type="button" onclick="app.flipVipCard()" class="px-3 py-1.5 rounded-xl bg-amber-400/20 text-amber-600 dark:text-amber-300 text-xs font-black shrink-0">
                       ↻ Girar Tarjeta
                     </button>
                   </div>
 
                   <div class="flex gap-2 text-xs">
                     <input id="vip-phone-search" type="tel" placeholder="Consulta con tu celular..."
-                      class="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold" />
-                    <button type="button" onclick="app.lookupVipCard()" class="px-4 py-2 rounded-xl bg-bb-teal text-white font-extrabold">
+                      class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold" />
+                    <button type="button" onclick="app.lookupVipCard()" class="px-4 py-2 rounded-xl bg-bb-teal text-white font-extrabold shrink-0">
                       Consultar
                     </button>
                   </div>
@@ -2766,25 +2772,25 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
                           <span class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">VIP FIDELIDAD</span>
                           <span class="text-[11px] text-cyan-100 font-bold">Toca para girar ↻</span>
                         </div>
-                        <div class="flex items-center gap-4 my-auto">
-                          <div class="w-24 h-28 shrink-0">${getBarbaBlancaLogoSVG(true)}</div>
-                          <div>
-                            <div class="font-display text-2xl tracking-wide text-amber-400 leading-none">${this.escape(s.shopName)}</div>
-                            <p class="text-xs font-extrabold text-white mt-1">${vipClient ? this.escape(vipClient.name) : 'CONSULTA TU CELULAR'}</p>
+                        <div class="flex items-center gap-3 sm:gap-4 my-auto min-w-0">
+                          <div class="w-20 h-24 sm:w-24 sm:h-28 shrink-0">${getBarbaBlancaLogoSVG(true)}</div>
+                          <div class="min-w-0">
+                            <div class="font-display text-2xl tracking-wide text-amber-400 leading-none truncate">${this.escape(s.shopName)}</div>
+                            <p class="text-xs font-extrabold text-white mt-1 truncate">${vipClient ? this.escape(vipClient.name) : 'CONSULTA TU CELULAR'}</p>
                             <p class="text-[11px] text-cyan-100 mt-1">Sellos actuales: <b class="text-amber-300">${stampsCount} / 8</b></p>
                           </div>
                         </div>
-                        <div class="text-[10px] text-cyan-100 flex justify-between">
-                          <span>📍 ${this.escape(s.address)}</span>
-                          <span>📲 ${this.escape(s.phone)}</span>
+                        <div class="text-[10px] text-cyan-100 flex justify-between gap-2">
+                          <span class="truncate">📍 ${this.escape(s.address)}</span>
+                          <span class="shrink-0">📲 ${this.escape(s.phone)}</span>
                         </div>
                       </div>
 
                       <!-- Back Face (8 Golden Shears + Skull Stamps) -->
                       <div class="vip-card-face vip-card-back bb-hex-bg rounded-2xl p-4 text-white border-2 border-amber-400 shadow-xl flex flex-col justify-between">
-                        <div class="flex items-center justify-between text-xs">
-                          <span class="font-black text-amber-300">${vipClient ? this.escape(vipClient.name) : 'TARJETA VIP 8 SELLOS'}</span>
-                          <span class="font-extrabold">${stampsCount}/8 💀</span>
+                        <div class="flex items-center justify-between text-xs gap-2">
+                          <span class="font-black text-amber-300 truncate">${vipClient ? this.escape(vipClient.name) : 'TARJETA VIP 8 SELLOS'}</span>
+                          <span class="font-extrabold shrink-0">${stampsCount}/8 💀</span>
                         </div>
                         <div class="grid grid-cols-4 gap-2 my-2">
                           ${Array.from({ length: 8 }, (_, idx) => {
@@ -2805,15 +2811,15 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
                 </section>
 
                 <!-- MEN SHOP VITRINA -->
-                <section class="bg-white dark:bg-bb-darkCard rounded-3xl p-5 border border-slate-200 dark:border-bb-darkBorder shadow-sm space-y-3">
+                <section class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder shadow-sm space-y-3">
                   <div class="flex items-center justify-between">
                     <h3 class="font-display text-2xl text-bb-teal dark:text-amber-400 leading-none">🛍️ VITRINA MEN SHOP</h3>
                     <span class="text-[11px] font-bold text-slate-400">Disponibles en el local</span>
                   </div>
                   <div class="grid grid-cols-2 gap-2.5 text-xs">
                     ${(this.data.inventory || []).slice(0, 6).map(prd => `
-                      <div class="p-3 rounded-2xl bg-slate-50 dark:bg-bb-darkBg border border-slate-200 dark:border-bb-darkBorder">
-                        <div class="text-[10px] font-bold text-amber-600 dark:text-amber-300">${this.escape(prd.category || 'Men Shop')}</div>
+                      <div class="p-3 rounded-2xl bg-slate-50 dark:bg-bb-darkBg border border-slate-200 dark:border-bb-darkBorder min-w-0">
+                        <div class="text-[10px] font-bold text-amber-600 dark:text-amber-300 truncate">${this.escape(prd.category || 'Men Shop')}</div>
                         <div class="font-black truncate mt-0.5">${this.escape(prd.name)}</div>
                         <div class="font-extrabold text-bb-teal dark:text-cyan-300 mt-1">${formatCOP(prd.price)}</div>
                       </div>
@@ -3098,9 +3104,9 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         let bodyHtml = '';
         if (this.barberTab === 'registrar') {
           bodyHtml = `
-            <div class="grid lg:grid-cols-12 gap-5">
-              <form onsubmit="app.submitBarberServiceRecord(event)" class="lg:col-span-7 bg-white dark:bg-bb-darkCard rounded-3xl p-5 border border-slate-200 dark:border-bb-darkBorder space-y-4">
-                <div class="flex items-center justify-between">
+            <div class="grid lg:grid-cols-12 gap-5 min-w-0">
+              <form onsubmit="app.submitBarberServiceRecord(event)" class="lg:col-span-7 min-w-0 bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                   <h3 class="font-display text-2xl text-bb-teal dark:text-amber-400">REGISTRAR SERVICIO REALIZADO</h3>
                   <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-400/15 text-amber-500 text-xs font-black cursor-pointer">
                     <input type="checkbox" ${this.posDraft.promo20 ? 'checked' : ''} onchange="app.toggleBarberPosPromo20(this.checked)" />
@@ -3113,7 +3119,7 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
                     const active = s.id === this.posDraft.serviceId;
                     return `
                       <button type="button" onclick="app.selectBarberPosService('${s.id}')"
-                        class="p-2.5 rounded-2xl border text-left text-xs transition ${active ? 'border-amber-400 bg-amber-400/15 ring-2 ring-amber-400/40' : 'border-slate-200 dark:border-bb-darkBorder'}">
+                        class="min-w-0 p-2.5 rounded-2xl border text-left text-xs transition ${active ? 'border-amber-400 bg-amber-400/15 ring-2 ring-amber-400/40' : 'border-slate-200 dark:border-bb-darkBorder'}">
                         <div class="font-black truncate">${this.escape(s.icon || '✂️')} ${this.escape(s.name)}</div>
                         <div class="font-extrabold text-amber-500 mt-0.5">${formatCOP(s.price)}</div>
                       </button>
@@ -3162,11 +3168,11 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
 
                 <div class="grid sm:grid-cols-3 gap-2.5 text-xs">
                   <input id="pos-client-name" type="text" value="${this.escape(this.posDraft.clientName)}" placeholder="Cliente (opcional)"
-                    class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold" />
+                    class="w-full min-w-0 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold" />
                   <input id="pos-client-phone" type="tel" value="${this.escape(this.posDraft.clientPhone)}" placeholder="Celular (suma sello VIP)"
-                    class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold" />
+                    class="w-full min-w-0 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold" />
                   <input id="pos-note" type="text" value="${this.escape(this.posDraft.note)}" placeholder="Nota adicional"
-                    class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold" />
+                    class="w-full min-w-0 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold" />
                 </div>
 
                 <button type="submit" class="w-full py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm shadow-lg">
@@ -3174,18 +3180,18 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
                 </button>
               </form>
 
-              <div class="lg:col-span-5 bg-white dark:bg-bb-darkCard rounded-3xl p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
+              <div class="lg:col-span-5 min-w-0 bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
                 <h3 class="font-display text-2xl text-bb-teal dark:text-amber-400">MIS SERVICIOS DE HOY (${formatHumanDate(this.workingDate)})</h3>
                 ${myTodayRecs.length === 0
                   ? `<p class="text-xs text-slate-400 py-8 text-center font-bold">Aún no has registrado servicios en esta fecha.</p>`
                   : `<div class="space-y-2 max-h-96 overflow-y-auto text-xs">
                        ${myTodayRecs.map(r => `
-                         <div class="p-3 rounded-2xl bg-slate-50 dark:bg-bb-darkBg border border-slate-200 dark:border-bb-darkBorder flex items-center justify-between">
-                           <div>
-                             <div class="font-black">${this.escape(r.service)} ${r.clientName ? '· ' + this.escape(r.clientName) : ''}</div>
+                         <div class="p-3 rounded-2xl bg-slate-50 dark:bg-bb-darkBg border border-slate-200 dark:border-bb-darkBorder flex items-center justify-between gap-2">
+                           <div class="min-w-0">
+                             <div class="font-black truncate">${this.escape(r.service)} ${r.clientName ? '· ' + this.escape(r.clientName) : ''}</div>
                              <div class="text-[11px] text-slate-400">${this.escape(r.time || '')} · ${this.escape(r.method)}</div>
                            </div>
-                           <div class="text-right">
+                           <div class="text-right shrink-0">
                              <div class="font-black text-amber-500">${formatCOP(r.amount)}</div>
                              ${r.receiptImg ? `<button onclick="app.previewReceiptModal('${r.id}')" class="text-[10px] text-fuchsia-400 font-bold underline">Ver foto</button>` : ''}
                            </div>
@@ -3198,10 +3204,10 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
           `;
         } else if (this.barberTab === 'kpis') {
           bodyHtml = `
-            <div class="bg-white dark:bg-bb-darkCard rounded-3xl p-5 border border-slate-200 dark:border-bb-darkBorder space-y-4">
+            <div class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-4">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <h3 class="font-display text-2xl text-bb-teal dark:text-amber-400">MIS KPIS Y COMISIÓN (${barber.commission || 60}%)</h3>
-                <div class="flex gap-1.5 text-xs">
+                <div class="flex flex-wrap gap-1.5 text-xs">
                   ${['diario', 'semanal', 'mensual'].map(p => `
                     <button onclick="app.setBarberKpiPeriod('${p}')" class="px-3 py-1.5 rounded-xl font-black uppercase ${this.barberKpiPeriod === p ? 'bg-amber-400 text-slate-950' : 'bg-slate-100 dark:bg-bb-darkBg'}">${p}</button>
                   `).join('')}
@@ -3231,23 +3237,23 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
           `;
         } else if (this.barberTab === 'citas') {
           bodyHtml = `
-            <div class="bg-white dark:bg-bb-darkCard rounded-3xl p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
+            <div class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
               <h3 class="font-display text-2xl text-bb-teal dark:text-amber-400">MIS CITAS DEL DÍA (${formatHumanDate(this.workingDate)})</h3>
               ${todayApts.length === 0
                 ? `<p class="text-xs text-slate-400 py-8 text-center font-bold">No tienes citas agendadas para esta fecha.</p>`
                 : `<div class="grid sm:grid-cols-2 gap-3 text-xs">
                      ${todayApts.map(a => `
                        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-bb-darkBg border border-slate-200 dark:border-bb-darkBorder flex items-center justify-between gap-2">
-                         <div>
-                           <div class="font-black text-sm">${format12h(a.time)} · ${this.escape(a.clientName)}</div>
-                           <div class="text-amber-500 font-bold">${this.escape(a.serviceName)} · ${formatCOP(a.price)}</div>
+                         <div class="min-w-0">
+                           <div class="font-black text-sm truncate">${format12h(a.time)} · ${this.escape(a.clientName)}</div>
+                           <div class="text-amber-500 font-bold truncate">${this.escape(a.serviceName)} · ${formatCOP(a.price)}</div>
                            <div class="text-[11px] text-slate-400">Estado: ${this.escape(a.status)}</div>
                          </div>
                          ${a.status !== 'Completada' ? `
-                           <button onclick="app.chargeAppointmentNow('${a.id}')" class="px-3 py-2 rounded-xl bg-emerald-500 text-slate-950 font-black">
+                           <button onclick="app.chargeAppointmentNow('${a.id}')" class="px-3 py-2 rounded-xl bg-emerald-500 text-slate-950 font-black shrink-0">
                              Cobrar 1-Clic
                            </button>
-                         ` : `<span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 font-black">✓ Cobrada</span>`}
+                         ` : `<span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 font-black shrink-0">✓ Cobrada</span>`}
                        </div>
                      `).join('')}
                    </div>`
@@ -3257,7 +3263,7 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         } else if (this.barberTab === 'vales') {
           bodyHtml = `
             <div class="grid md:grid-cols-2 gap-5 text-xs">
-              <form onsubmit="app.submitBarberValeRequest(event)" class="bg-white dark:bg-bb-darkCard rounded-3xl p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
+              <form onsubmit="app.submitBarberValeRequest(event)" class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
                 <h3 class="font-display text-2xl text-amber-400">💸 SOLICITAR VALE / ADELANTO</h3>
                 <div>
                   <label class="block font-bold mb-1">Monto Solicitado (COP)</label>
@@ -3279,17 +3285,17 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
                 <button type="submit" class="w-full py-3 rounded-xl bg-amber-400 text-slate-950 font-black">Enviar Solicitud a Caja</button>
               </form>
 
-              <div class="bg-white dark:bg-bb-darkCard rounded-3xl p-5 border border-slate-200 dark:border-bb-darkBorder space-y-2.5">
+              <div class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-2.5">
                 <h3 class="font-display text-2xl text-bb-teal dark:text-amber-400">HISTORIAL DE SOLICITUDES</h3>
                 ${myVales.length === 0
                   ? `<p class="text-slate-400 py-6 text-center font-bold">Sin solicitudes registradas.</p>`
                   : myVales.map(v => `
-                      <div class="p-3 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-200 dark:border-bb-darkBorder flex items-center justify-between">
-                        <div>
+                      <div class="p-3 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-200 dark:border-bb-darkBorder flex items-center justify-between gap-2">
+                        <div class="min-w-0">
                           <div class="font-black">${formatCOP(v.amount)} · ${this.escape(v.method)}</div>
-                          <div class="text-[11px] text-slate-400">${this.escape(v.date)} · ${this.escape(v.reason)}</div>
+                          <div class="text-[11px] text-slate-400 truncate">${this.escape(v.date)} · ${this.escape(v.reason)}</div>
                         </div>
-                        <span class="px-2.5 py-1 rounded-lg font-black text-[10px] ${v.status === 'APROBADO' ? 'bg-emerald-500/20 text-emerald-400' : v.status === 'RECHAZADO' ? 'bg-red-500/20 text-red-400' : 'bg-amber-400/20 text-amber-400'}">${this.escape(v.status)}</span>
+                        <span class="px-2.5 py-1 rounded-lg font-black text-[10px] shrink-0 ${v.status === 'APROBADO' ? 'bg-emerald-500/20 text-emerald-400' : v.status === 'RECHAZADO' ? 'bg-red-500/20 text-red-400' : 'bg-amber-400/20 text-amber-400'}">${this.escape(v.status)}</span>
                       </div>
                     `).join('')
                 }
@@ -3298,7 +3304,7 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
           `;
         } else {
           bodyHtml = `
-            <div class="bg-white dark:bg-bb-darkCard rounded-3xl p-5 border border-slate-200 dark:border-bb-darkBorder space-y-4 text-xs">
+            <div class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-4 text-xs">
               <div class="flex flex-wrap items-center gap-4">
                 ${barber.photo
                   ? `<img src="${barber.photo}" class="w-20 h-20 rounded-2xl object-cover border-2 border-amber-400" />`
@@ -3312,7 +3318,7 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
                 </div>
               </div>
               <div class="space-y-2 pt-3 border-t border-slate-200 dark:border-bb-darkBorder">
-                <div class="flex items-center justify-between">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                   <span class="font-black">Portafolio Público (Máx. 3 trabajos)</span>
                   <label class="px-3 py-1.5 rounded-xl bg-bb-teal text-white font-extrabold cursor-pointer">
                     + Subir Corte
@@ -3333,11 +3339,11 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         }
 
         return `
-          <div class="space-y-4">
+          <div class="space-y-4 min-w-0">
             <div class="flex flex-wrap gap-2">
               ${tabs.map(t => `
                 <button onclick="app.setBarberTab('${t.id}')"
-                  class="px-4 py-2.5 rounded-2xl text-xs font-black transition ${this.barberTab === t.id ? 'bg-amber-400 text-slate-950 shadow' : 'bg-white dark:bg-bb-darkCard border border-slate-200 dark:border-bb-darkBorder'}">
+                  class="px-3.5 sm:px-4 py-2.5 rounded-2xl text-xs font-black transition ${this.barberTab === t.id ? 'bg-amber-400 text-slate-950 shadow' : 'bg-white dark:bg-bb-darkCard border border-slate-200 dark:border-bb-darkBorder'}">
                   ${t.label}
                 </button>
               `).join('')}
@@ -3719,7 +3725,7 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
           const dayRecs = (this.data.records || []).filter(r => r.date === this.workingDate);
 
           sectionHtml = `
-            <div class="space-y-5">
+            <div class="space-y-5 min-w-0">
               <div class="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-bb-darkCard p-3.5 rounded-2xl border border-slate-200 dark:border-bb-darkBorder text-xs">
                 <div class="flex flex-wrap gap-1.5">
                   ${[
@@ -3731,11 +3737,11 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
                     <button onclick="app.setAdminPeriod('${p.id}')" class="px-3 py-1.5 rounded-xl font-black ${this.adminPeriod === p.id ? 'bg-amber-400 text-slate-950' : 'bg-slate-100 dark:bg-bb-darkBg'}">${p.lbl}</button>
                   `).join('')}
                 </div>
-                <div class="flex items-center gap-2">
-                  <select onchange="app.setAdminMonth(this.value)" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-bb-darkBg font-bold">
+                <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                  <select onchange="app.setAdminMonth(this.value)" class="flex-1 sm:flex-none min-w-0 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-bb-darkBg font-bold">
                     ${MONTH_NAMES.map((mn, idx) => `<option value="${idx + 1}" ${this.adminMonth === idx + 1 ? 'selected' : ''}>${mn}</option>`).join('')}
                   </select>
-                  <select onchange="app.setAdminBarberFilter(this.value)" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-bb-darkBg font-bold">
+                  <select onchange="app.setAdminBarberFilter(this.value)" class="flex-1 sm:flex-none min-w-0 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-bb-darkBg font-bold">
                     <option value="ALL">🏢 Todo el Negocio</option>
                     ${(this.data.barbers || []).map(b => `<option value="${b.id}" ${this.adminBarberFilter === b.id ? 'selected' : ''}>✂️ ${this.escape(b.name)}</option>`).join('')}
                   </select>
@@ -3772,8 +3778,8 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
               </div>
 
               <!-- ANNUAL CONSOLIDATED TABLE -->
-              <div class="bg-white dark:bg-bb-darkCard rounded-3xl p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
-                <div class="flex items-center justify-between">
+              <div class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3 min-w-0">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                   <h3 class="font-display text-2xl text-bb-teal dark:text-amber-400">CONSOLIDADO ANUAL ${year}</h3>
                   <span class="text-[11px] text-slate-400 font-bold">Clic en un mes para auditarlo</span>
                 </div>
@@ -3792,12 +3798,12 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
                     <tbody class="divide-y divide-slate-100 dark:divide-bb-darkBorder/50">
                       ${ann.months.map(r => `
                         <tr onclick="app.setAdminMonth(${r.month})" class="cursor-pointer hover:bg-amber-400/10 transition ${r.utilidadNeta < 0 ? 'bg-red-500/10' : ''}">
-                          <td class="py-2.5 pr-3 font-black">${r.name}</td>
-                          <td class="py-2.5 pr-3 font-bold">${r.cortes}</td>
-                          <td class="py-2.5 pr-3 font-bold">${formatCOP(r.ingresos)}</td>
-                          <td class="py-2.5 pr-3 text-amber-500 font-bold">${formatCOP(r.nomina)}</td>
-                          <td class="py-2.5 pr-3 text-slate-400">${formatCOP(r.gastosFijos + r.cortesias)}</td>
-                          <td class="py-2.5 text-right font-black ${r.utilidadNeta < 0 ? 'text-red-500' : 'text-emerald-400'}">${formatCOP(r.utilidadNeta)}</td>
+                          <td class="py-2.5 pr-3 font-black whitespace-nowrap">${r.name}</td>
+                          <td class="py-2.5 pr-3 font-bold whitespace-nowrap">${r.cortes}</td>
+                          <td class="py-2.5 pr-3 font-bold whitespace-nowrap">${formatCOP(r.ingresos)}</td>
+                          <td class="py-2.5 pr-3 text-amber-500 font-bold whitespace-nowrap">${formatCOP(r.nomina)}</td>
+                          <td class="py-2.5 pr-3 text-slate-400 whitespace-nowrap">${formatCOP(r.gastosFijos + r.cortesias)}</td>
+                          <td class="py-2.5 text-right font-black whitespace-nowrap ${r.utilidadNeta < 0 ? 'text-red-500' : 'text-emerald-400'}">${formatCOP(r.utilidadNeta)}</td>
                         </tr>
                       `).join('')}
                     </tbody>
@@ -3806,18 +3812,18 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
               </div>
 
               <!-- TODAY RECORDS -->
-              <div class="bg-white dark:bg-bb-darkCard rounded-3xl p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3 text-xs">
+              <div class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3 text-xs">
                 <h3 class="font-display text-2xl text-bb-teal dark:text-amber-400">MOVIMIENTOS DEL DÍA (${formatHumanDate(this.workingDate)})</h3>
                 ${dayRecs.length === 0
                   ? `<p class="text-slate-400 py-6 text-center font-bold">Sin movimientos registrados en esta fecha.</p>`
                   : `<div class="space-y-2 max-h-80 overflow-y-auto">
                        ${dayRecs.map(r => `
                          <div class="p-3 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-200 dark:border-bb-darkBorder flex items-center justify-between gap-2">
-                           <div>
+                           <div class="min-w-0">
                              <span class="font-black">${this.escape(r.item)} · ${this.escape(r.service)}</span>
                              <span class="text-slate-400 ml-2">${this.escape(r.method)} · ${this.escape(r.time || '')}</span>
                            </div>
-                           <div class="flex items-center gap-2">
+                           <div class="flex items-center gap-2 shrink-0">
                              <span class="font-black ${r.item === 'EGRESO' ? 'text-red-400' : 'text-emerald-400'}">${formatCOP(r.amount)}</span>
                              ${r.receiptImg ? `<button onclick="app.previewReceiptModal('${r.id}')" class="px-2 py-1 rounded bg-fuchsia-600 text-white text-[10px] font-bold">Foto</button>` : ''}
                              ${isSuper ? `<button onclick="app.deleteRecord('${r.id}')" class="px-2 py-1 rounded bg-red-500/20 text-red-400 text-[10px] font-black">✕</button>` : ''}
@@ -3832,7 +3838,7 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         } else if (this.adminSection === 'agenda') {
           const dayApts = (this.data.appointments || []).filter(a => a.date === this.workingDate);
           sectionHtml = `
-            <div class="bg-white dark:bg-bb-darkCard rounded-3xl p-5 border border-slate-200 dark:border-bb-darkBorder space-y-4 text-xs">
+            <div class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-4 text-xs">
               <h3 class="font-display text-2xl text-bb-teal dark:text-amber-400">AGENDA DEL DÍA (${formatHumanDate(this.workingDate)})</h3>
               ${dayApts.length === 0
                 ? `<p class="text-slate-400 py-8 text-center font-bold">No hay citas agendadas para ${formatHumanDate(this.workingDate)}.</p>`
@@ -3841,12 +3847,12 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
                        const b = this.getBarberById(a.barberId);
                        return `
                          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-bb-darkBg border border-slate-200 dark:border-bb-darkBorder space-y-2">
-                           <div class="flex items-center justify-between">
-                             <span class="font-black text-sm">${format12h(a.time)} · ${this.escape(a.clientName)}</span>
-                             <span class="px-2 py-0.5 rounded-md bg-amber-400/20 text-amber-400 font-black text-[10px]">${this.escape(a.status)}</span>
+                           <div class="flex items-center justify-between gap-2">
+                             <span class="font-black text-sm truncate">${format12h(a.time)} · ${this.escape(a.clientName)}</span>
+                             <span class="px-2 py-0.5 rounded-md bg-amber-400/20 text-amber-400 font-black text-[10px] shrink-0">${this.escape(a.status)}</span>
                            </div>
                            <div class="text-slate-400">${this.escape(a.serviceName)} con <b>${this.escape(b?.name || a.barberId)}</b> · ${formatCOP(a.price)}</div>
-                           <div class="flex gap-2 pt-1">
+                           <div class="flex flex-wrap gap-2 pt-1">
                              ${a.status !== 'Completada' ? `
                                <button onclick="app.chargeAppointmentNow('${a.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-black">✓ Cobrar en Caja</button>
                                <button onclick="app.updateAppointmentStatus('${a.id}','Cancelada')" class="px-3 py-1.5 rounded-xl bg-red-500/20 text-red-400 font-bold">Cancelar</button>
@@ -3862,13 +3868,13 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         } else if (this.adminSection === 'caja') {
           sectionHtml = `
             <div class="grid md:grid-cols-3 gap-4 text-xs">
-              <form onsubmit="app.saveOpeningCash(event)" class="bg-white dark:bg-bb-darkCard rounded-3xl p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
+              <form onsubmit="app.saveOpeningCash(event)" class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
                 <h3 class="font-display text-2xl text-amber-400">💵 BASE APERTURA CAJA</h3>
                 <input id="inp-open-cash" type="number" value="${wallet.openingCash}" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-black" />
                 <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black">Guardar Base de Hoy</button>
               </form>
 
-              <form onsubmit="app.submitAdminProductSale(event)" class="bg-white dark:bg-bb-darkCard rounded-3xl p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
+              <form onsubmit="app.submitAdminProductSale(event)" class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
                 <h3 class="font-display text-2xl text-cyan-400">🛍️ VENTA MEN SHOP</h3>
                 <select id="adm-prd-id" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold">
                   ${(this.data.inventory || []).map(p => `<option value="${p.id}">${this.escape(p.name)} (${formatCOP(p.price)} · Stock: ${p.stock})</option>`).join('')}
@@ -3880,7 +3886,7 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
                 <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-black">Registrar Venta Producto</button>
               </form>
 
-              <form onsubmit="app.submitAdminExpense(event)" class="bg-white dark:bg-bb-darkCard rounded-3xl p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
+              <form onsubmit="app.submitAdminExpense(event)" class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
                 <h3 class="font-display text-2xl text-rose-400">📉 REGISTRAR EGRESO / GASTO</h3>
                 <select id="adm-exp-cat" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold">
                   ${EXPENSE_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('')}
@@ -3901,19 +3907,19 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
           const pv = this.data.physicalVerifications?.[this.workingDate] || null;
           sectionHtml = `
             <div class="grid md:grid-cols-2 gap-5 text-xs">
-              <div class="bg-white dark:bg-bb-darkCard rounded-3xl p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
+              <div class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
                 <h3 class="font-display text-2xl text-bb-teal dark:text-amber-400">SALDOS DEL SISTEMA (${formatHumanDate(this.workingDate)})</h3>
-                <div class="p-4 rounded-2xl bg-slate-50 dark:bg-bb-darkBg border border-slate-200 dark:border-bb-darkBorder flex justify-between items-center">
+                <div class="p-4 rounded-2xl bg-slate-50 dark:bg-bb-darkBg border border-slate-200 dark:border-bb-darkBorder flex justify-between items-center gap-2">
                   <span class="font-bold">💵 Efectivo Esperado en Cajón</span>
                   <span class="text-xl font-black text-emerald-400">${formatCOP(wallet.efectivoHoy)}</span>
                 </div>
-                <div class="p-4 rounded-2xl bg-slate-50 dark:bg-bb-darkBg border border-slate-200 dark:border-bb-darkBorder flex justify-between items-center">
+                <div class="p-4 rounded-2xl bg-slate-50 dark:bg-bb-darkBg border border-slate-200 dark:border-bb-darkBorder flex justify-between items-center gap-2">
                   <span class="font-bold">📲 Saldo Cuenta Digital / Nequi</span>
                   <span class="text-xl font-black text-cyan-400">${formatCOP(wallet.digitalHoy)}</span>
                 </div>
               </div>
 
-              <form onsubmit="app.savePhysicalVerification(event)" class="bg-white dark:bg-bb-darkCard rounded-3xl p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
+              <form onsubmit="app.savePhysicalVerification(event)" class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
                 <h3 class="font-display text-2xl text-amber-400">🔍 ARQUEO / CONTEO FÍSICO</h3>
                 <div class="grid grid-cols-2 gap-3">
                   <div>
@@ -3960,7 +3966,7 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
               ` : ''}
 
               <div class="grid md:grid-cols-12 gap-5">
-                <div class="md:col-span-8 bg-white dark:bg-bb-darkCard rounded-3xl p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
+                <div class="md:col-span-8 bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
                   <h3 class="font-display text-2xl text-bb-teal dark:text-amber-400">NÓMINA MENSUAL (${MONTH_NAMES[this.adminMonth - 1]} ${year})</h3>
                   <div class="space-y-2.5">
                     ${(this.data.barbers || []).map(b => {
@@ -3985,7 +3991,7 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
                   </div>
                 </div>
 
-                <form onsubmit="app.recordCommissionPayout(event)" class="md:col-span-4 bg-white dark:bg-bb-darkCard rounded-3xl p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
+                <form onsubmit="app.recordCommissionPayout(event)" class="md:col-span-4 bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
                   <h3 class="font-display text-2xl text-emerald-400">💸 REGISTRAR PAGO NÓMINA</h3>
                   <select id="pay-barber-id" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold">
                     ${(this.data.barbers || []).map(b => `<option value="${b.id}">${this.escape(b.name)}</option>`).join('')}
@@ -4002,19 +4008,19 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
           `;
         } else if (this.adminSection === 'inventario') {
           sectionHtml = `
-            <div class="bg-white dark:bg-bb-darkCard rounded-3xl p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3 text-xs">
+            <div class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3 text-xs">
               <h3 class="font-display text-2xl text-bb-teal dark:text-amber-400">INVENTARIO MEN SHOP</h3>
               <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 ${(this.data.inventory || []).map(p => {
                   const low = (Number(p.stock) || 0) <= (Number(p.minStock) || 3);
                   return `
-                    <div class="p-4 rounded-2xl bg-slate-50 dark:bg-bb-darkBg border ${low ? 'border-amber-400' : 'border-slate-200 dark:border-bb-darkBorder'} flex items-center justify-between">
-                      <div>
-                        <div class="font-black text-sm">${this.escape(p.name)}</div>
+                    <div class="p-4 rounded-2xl bg-slate-50 dark:bg-bb-darkBg border ${low ? 'border-amber-400' : 'border-slate-200 dark:border-bb-darkBorder'} flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="font-black text-sm truncate">${this.escape(p.name)}</div>
                         <div class="text-cyan-400 font-bold">Venta: ${formatCOP(p.price)} · Costo: ${formatCOP(p.cost)}</div>
                         <div class="text-[11px] ${low ? 'text-amber-400 font-black' : 'text-slate-400'}">Stock actual: ${p.stock} uds</div>
                       </div>
-                      <div class="flex items-center gap-1.5">
+                      <div class="flex items-center gap-1.5 shrink-0">
                         <button onclick="app.adjustProductStock('${p.id}', -1)" class="w-8 h-8 rounded-xl bg-slate-200 dark:bg-bb-darkCard font-black">-</button>
                         <button onclick="app.adjustProductStock('${p.id}', 1)" class="w-8 h-8 rounded-xl bg-emerald-500 text-slate-950 font-black">+</button>
                       </div>
@@ -4034,16 +4040,16 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         }
 
         return `
-          <div class="space-y-5">
+          <div class="space-y-5 min-w-0">
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               ${navCards.map(c => {
                 const active = this.adminSection === c.id;
                 return `
                   <button id="admin-card-${c.id}" onclick="app.setAdminSection('${c.id}')"
-                    class="p-3.5 rounded-2xl border text-left transition ${active ? 'bg-amber-400/15 border-amber-400 ring-2 ring-amber-400/35' : 'bg-white dark:bg-bb-darkCard border-slate-200 dark:border-bb-darkBorder hover:border-cyan-400'}">
-                    <div class="flex items-center justify-between">
-                      <i data-lucide="${c.icon}" class="w-4 h-4 text-amber-500"></i>
-                      ${c.badge ? `<span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">${this.escape(c.badge)}</span>` : ''}
+                    class="min-w-0 p-3.5 rounded-2xl border text-left transition ${active ? 'bg-amber-400/15 border-amber-400 ring-2 ring-amber-400/35' : 'bg-white dark:bg-bb-darkCard border-slate-200 dark:border-bb-darkBorder hover:border-cyan-400'}">
+                    <div class="flex items-center justify-between gap-1">
+                      <i data-lucide="${c.icon}" class="w-4 h-4 text-amber-500 shrink-0"></i>
+                      ${c.badge ? `<span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black truncate">${this.escape(c.badge)}</span>` : ''}
                     </div>
                     <div class="font-black text-xs sm:text-sm mt-2 truncate">${this.escape(c.title)}</div>
                     <div class="text-[11px] text-slate-400 truncate">${this.escape(c.sub)}</div>
@@ -4297,8 +4303,8 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         ];
 
         return `
-          <div class="space-y-5 text-xs">
-            <div class="bg-white dark:bg-bb-darkCard rounded-3xl p-5 border border-slate-200 dark:border-bb-darkBorder space-y-4">
+          <div class="space-y-5 text-xs min-w-0">
+            <div class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-4">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 class="font-display text-2xl text-bb-teal dark:text-amber-400">📣 CRM INTELIGENTE, RADAR +25 DÍAS & TARJETAS VIP</h3>
@@ -4332,7 +4338,7 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
               </div>
             </div>
 
-            <div class="bg-white dark:bg-bb-darkCard rounded-3xl p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
+            <div class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
               ${filtered.length === 0
                 ? `<p class="py-10 text-center text-slate-400 font-bold">No hay clientes en este filtro actualmente.</p>`
                 : `<div class="grid md:grid-cols-2 gap-3">
@@ -4342,22 +4348,22 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
                        const logKey = `${this.workingDate}_${this.crmState.segment}_${c.id}`;
                        const sentAt = this.data.crmSentLog?.[logKey] || '';
                        return `
-                         <div class="p-4 rounded-2xl bg-slate-50 dark:bg-bb-darkBg border ${days >= 25 ? 'border-rose-500/50' : 'border-slate-200 dark:border-bb-darkBorder'} space-y-2.5">
+                         <div class="p-4 rounded-2xl bg-slate-50 dark:bg-bb-darkBg border ${days >= 25 ? 'border-rose-500/50' : 'border-slate-200 dark:border-bb-darkBorder'} space-y-2.5 min-w-0">
                            <div class="flex items-start justify-between gap-2">
-                             <div>
-                               <div class="font-black text-sm">${this.escape(c.name)}</div>
-                               <div class="text-slate-400">📲 ${this.escape(c.phone)} ${c.birthday ? '· 🎂 ' + formatBirthdayHuman(c.birthday) : ''}</div>
+                             <div class="min-w-0">
+                               <div class="font-black text-sm truncate">${this.escape(c.name)}</div>
+                               <div class="text-slate-400 truncate">📲 ${this.escape(c.phone)} ${c.birthday ? '· 🎂 ' + formatBirthdayHuman(c.birthday) : ''}</div>
                                <div class="text-[11px] ${days >= 25 ? 'text-rose-400 font-black' : 'text-slate-400'}">
                                  Última visita: ${formatHumanDate(c.lastVisit)} (${days} días) · Canjes previos: ${c.redeemed || 0}
                                </div>
                              </div>
-                             <div class="text-right">
+                             <div class="text-right shrink-0">
                                <span class="px-2.5 py-1 rounded-xl bg-amber-400/20 text-amber-400 font-black">${stamps}/8 💀</span>
                              </div>
                            </div>
 
                            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200 dark:border-bb-darkBorder">
-                             <div class="flex items-center gap-1.5">
+                             <div class="flex flex-wrap items-center gap-1.5">
                                <button onclick="app.adjustVipClientStamps('${c.id}', -1)" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-bb-darkCard font-black">-1</button>
                                <button onclick="app.adjustVipClientStamps('${c.id}', 1)" class="px-2.5 py-1 rounded-lg bg-cyan-500/20 text-cyan-400 font-black">+1 Sello</button>
                                <button onclick="app.openVipClientModal('${c.id}')" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-bb-darkCard font-bold">Editar</button>
@@ -4611,7 +4617,6 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
                 const rawPhone = map['celular'] ?? map['telefono'] ?? map['whatsapp'] ?? '';
                 const rawNote = map['nota'] ?? map['notas'] ?? map['observacion'] ?? '';
 
-                // Si es una pestaña exclusiva de clientes VIP
                 if (!rawSrv && !rawAmt && rawClient && rawPhone) {
                   const cleanP = String(rawPhone).replace(/\D/g, '');
                   if (cleanP.length >= 7) {
@@ -5126,9 +5131,9 @@ self.addEventListener('fetch', e => {
       renderAdminFlexSection() {
         const s = this.data.settings;
         return `
-          <div class="space-y-6 text-xs">
+          <div class="space-y-6 text-xs min-w-0">
             <!-- 1. PRODUCTION LAUNCH: ZERO RESET & GOOGLE DRIVE / EXCEL IMPORTER -->
-            <div class="bg-white dark:bg-bb-darkCard rounded-3xl p-5 border-2 border-amber-400/60 space-y-4">
+            <div class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border-2 border-amber-400/60 space-y-4">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 class="font-display text-2xl text-amber-400">🚀 ARRANQUE EN PRODUCCIÓN HOY · REINICIO & CARGA DE GOOGLE DRIVE</h3>
@@ -5178,8 +5183,8 @@ self.addEventListener('fetch', e => {
             </div>
 
             <!-- 3. NO-CODE DIRECT EDITOR: SHOP DETAILS, PASSWORDS & LOGOS -->
-            <div class="grid lg:grid-cols-12 gap-5">
-              <form onsubmit="app.saveDirectShopAndPins(event)" class="lg:col-span-7 bg-white dark:bg-bb-darkCard rounded-3xl p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3.5">
+            <div class="grid lg:grid-cols-12 gap-5 min-w-0">
+              <form onsubmit="app.saveDirectShopAndPins(event)" class="lg:col-span-7 min-w-0 bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3.5">
                 <h3 class="font-display text-2xl text-bb-teal dark:text-amber-400">⚙️ EDITOR DIRECTO SIN CÓDIGO (NEGOCIO & CLAVES PRIVADAS)</h3>
                 <div class="grid sm:grid-cols-2 gap-2.5">
                   <div><label class="block font-bold mb-1">Nombre Barbería</label><input id="ed-shop-name" type="text" value="${this.escape(s.shopName)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-black" /></div>
@@ -5189,7 +5194,7 @@ self.addEventListener('fetch', e => {
                   <div><label class="block font-bold mb-1">Dirección Local</label><input id="ed-shop-addr" type="text" value="${this.escape(s.address)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold" /></div>
                   <div><label class="block font-bold mb-1">Instagram / Red Social</label><input id="ed-shop-social" type="text" value="${this.escape(s.social)}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold" /></div>
                 </div>
-                <div class="grid sm:grid-cols-4 gap-2.5 pt-2 border-t border-slate-200 dark:border-bb-darkBorder">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-slate-200 dark:border-bb-darkBorder">
                   <div><label class="block font-bold mb-1 text-amber-400">Usuario Dueño</label><input id="ed-sa-user" type="text" value="${this.escape(s.superAdminUser || 'superadmin')}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-black" /></div>
                   <div><label class="block font-bold mb-1 text-amber-400">Clave Dueño</label><input id="ed-sa-pin" type="text" value="${this.escape(s.adminPin || '1234')}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-black" /></div>
                   <div><label class="block font-bold mb-1 text-cyan-400">Usuario Caja</label><input id="ed-rc-user" type="text" value="${this.escape(s.adminRecepcionUser || 'admin')}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-black" /></div>
@@ -5198,8 +5203,8 @@ self.addEventListener('fetch', e => {
                 <button type="submit" class="w-full py-3 rounded-xl bg-amber-400 text-slate-950 font-black">Guardar Datos y Claves</button>
               </form>
 
-              <div class="lg:col-span-5 bg-white dark:bg-bb-darkCard rounded-3xl p-5 border border-slate-200 dark:border-bb-darkBorder space-y-4">
-                <div class="flex items-center justify-between">
+              <div class="lg:col-span-5 min-w-0 bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-4">
+                <div class="flex items-center justify-between gap-2">
                   <h3 class="font-display text-2xl text-bb-teal dark:text-amber-400">🎨 LOGOS & FOTOS ADMIN</h3>
                   <button onclick="app.resetCustomBrandLogos()" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-bb-darkBg font-bold text-[11px]">Usar Vector Oficial</button>
                 </div>
@@ -5221,14 +5226,14 @@ self.addEventListener('fetch', e => {
                   </label>
                 </div>
                 <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-200 dark:border-bb-darkBorder">
-                  <label class="p-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-200 dark:border-bb-darkBorder flex items-center gap-2 cursor-pointer">
-                    ${s.superAdminPhoto ? `<img src="${s.superAdminPhoto}" class="w-9 h-9 rounded-lg object-cover" />` : `<span class="text-lg">👑</span>`}
-                    <span class="font-bold text-[11px]">Foto Super Admin</span>
+                  <label class="p-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-200 dark:border-bb-darkBorder flex items-center gap-2 cursor-pointer min-w-0">
+                    ${s.superAdminPhoto ? `<img src="${s.superAdminPhoto}" class="w-9 h-9 rounded-lg object-cover shrink-0" />` : `<span class="text-lg shrink-0">👑</span>`}
+                    <span class="font-bold text-[11px] truncate">Foto Super Admin</span>
                     <input type="file" accept="image/*" onchange="app.uploadAdminProfilePhoto('SUPER', this)" class="hidden" />
                   </label>
-                  <label class="p-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-200 dark:border-bb-darkBorder flex items-center gap-2 cursor-pointer">
-                    ${s.adminRecepcionPhoto ? `<img src="${s.adminRecepcionPhoto}" class="w-9 h-9 rounded-lg object-cover" />` : `<span class="text-lg">💼</span>`}
-                    <span class="font-bold text-[11px]">Foto Recepción</span>
+                  <label class="p-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-200 dark:border-bb-darkBorder flex items-center gap-2 cursor-pointer min-w-0">
+                    ${s.adminRecepcionPhoto ? `<img src="${s.adminRecepcionPhoto}" class="w-9 h-9 rounded-lg object-cover shrink-0" />` : `<span class="text-lg shrink-0">💼</span>`}
+                    <span class="font-bold text-[11px] truncate">Foto Recepción</span>
                     <input type="file" accept="image/*" onchange="app.uploadAdminProfilePhoto('RECEPCION', this)" class="hidden" />
                   </label>
                 </div>
@@ -5236,21 +5241,21 @@ self.addEventListener('fetch', e => {
             </div>
 
             <!-- 4. TEAM & PRIVATE HR DOSSIERS + SERVICES CATALOG -->
-            <div class="grid lg:grid-cols-12 gap-5">
-              <div class="lg:col-span-7 bg-white dark:bg-bb-darkCard rounded-3xl p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
-                <div class="flex items-center justify-between">
+            <div class="grid lg:grid-cols-12 gap-5 min-w-0">
+              <div class="lg:col-span-7 min-w-0 bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                   <h3 class="font-display text-2xl text-bb-teal dark:text-amber-400">✂️ EQUIPO, PINES, COMISIONES & EXPEDIENTE RRHH</h3>
                   <button onclick="app.openBarberEditorModal()" class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black">+ Profesional</button>
                 </div>
                 <div class="space-y-2.5">
                   ${(this.data.barbers || []).map(b => `
                     <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-bb-darkBg border border-slate-200 dark:border-bb-darkBorder flex flex-wrap items-center justify-between gap-2">
-                      <div class="flex items-center gap-3">
+                      <div class="flex items-center gap-3 min-w-0">
                         ${b.photo
-                          ? `<img src="${b.photo}" class="w-11 h-11 rounded-xl object-cover border border-amber-400" />`
-                          : `<div class="w-11 h-11 rounded-xl flex items-center justify-center font-display text-xl text-slate-950" style="background:${b.color || '#F39A00'}">${this.escape(b.name.slice(0, 2))}</div>`}
-                        <div>
-                          <div class="font-black text-sm">${this.escape(b.name)} ${b.active === false ? '<span class="text-rose-400">(Inactivo)</span>' : ''}</div>
+                          ? `<img src="${b.photo}" class="w-11 h-11 rounded-xl object-cover border border-amber-400 shrink-0" />`
+                          : `<div class="w-11 h-11 rounded-xl flex items-center justify-center font-display text-xl text-slate-950 shrink-0" style="background:${b.color || '#F39A00'}">${this.escape(b.name.slice(0, 2))}</div>`}
+                        <div class="min-w-0">
+                          <div class="font-black text-sm truncate">${this.escape(b.name)} ${b.active === false ? '<span class="text-rose-400">(Inactivo)</span>' : ''}</div>
                           <div class="text-slate-400">Usuario: <b>${this.escape(b.username)}</b> · PIN: <b>${this.escape(b.pin)}</b> · Comisión: <b>${b.commission || 60}%</b></div>
                         </div>
                       </div>
@@ -5263,19 +5268,19 @@ self.addEventListener('fetch', e => {
                 </div>
               </div>
 
-              <div class="lg:col-span-5 bg-white dark:bg-bb-darkCard rounded-3xl p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
-                <div class="flex items-center justify-between">
+              <div class="lg:col-span-5 min-w-0 bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
+                <div class="flex items-center justify-between gap-2">
                   <h3 class="font-display text-2xl text-bb-teal dark:text-amber-400">💈 CATÁLOGO Y PRECIOS</h3>
                   <button onclick="app.openServiceEditorModal()" class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black">+ Servicio</button>
                 </div>
                 <div class="space-y-2 max-h-80 overflow-y-auto pr-1">
                   ${(this.data.services || []).map(sv => `
-                    <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-200 dark:border-bb-darkBorder flex items-center justify-between">
-                      <div>
-                        <div class="font-black">${this.escape(sv.icon || '✂️')} ${this.escape(sv.name)}</div>
+                    <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-200 dark:border-bb-darkBorder flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="font-black truncate">${this.escape(sv.icon || '✂️')} ${this.escape(sv.name)}</div>
                         <div class="text-[11px] text-amber-500 font-extrabold">${formatCOP(sv.price)} · ${sv.duration || 45} min</div>
                       </div>
-                      <div class="flex gap-1">
+                      <div class="flex gap-1 shrink-0">
                         <button onclick="app.openServiceEditorModal('${sv.id}')" class="px-2 py-1 rounded-lg bg-slate-200 dark:bg-bb-darkCard font-bold">✏️</button>
                         <button onclick="app.deleteServiceItem('${sv.id}')" class="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-400 font-black">✕</button>
                       </div>
@@ -5589,7 +5594,7 @@ self.addEventListener('fetch', e => {
         }
         bar.classList.remove('hidden');
         bar.innerHTML = `
-          <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] w-full max-w-full overflow-x-hidden">
             <div class="flex flex-wrap items-center gap-1.5">
               <span class="px-2 py-0.5 rounded bg-emerald-400 text-slate-950 font-black">MODO DEMO MARCA BLANCA</span>
               <button onclick="app.openCommercialDemoStudio()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 font-bold">🎨 Personalizar Marca</button>
@@ -5767,8 +5772,8 @@ self.addEventListener('fetch', e => {
         };
         wrap.classList.remove('hidden');
         wrap.innerHTML = `
-          <div class="p-3 rounded-2xl bg-slate-900 text-white border border-amber-400/50 flex flex-wrap items-center justify-between gap-2 text-xs shadow">
-            <span class="font-bold text-cyan-100">${titles[key]}</span>
+          <div class="p-3 rounded-2xl bg-slate-900 text-white border border-amber-400/50 flex flex-wrap items-center justify-between gap-2 text-xs shadow min-w-0">
+            <span class="font-bold text-cyan-100 min-w-0">${titles[key]}</span>
             <div class="flex items-center gap-2">
               <button onclick="app.startGuidedTourForCurrentRole()" class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black">▶ Iniciar Visita Guiada</button>
               <button onclick="app.dismissRoleWelcomeBanner()" class="px-2 py-1 rounded-lg bg-slate-800 text-slate-300 font-bold">✕</button>
@@ -5821,7 +5826,7 @@ self.addEventListener('fetch', e => {
       },
 
       // =======================================================================
-      // MASTER RENDER ORCHESTRATOR
+      // MASTER RENDER ORCHESTRATOR (WITH MOBILE DATEBOX & STANDALONE PWA FIX)
       // =======================================================================
       render() {
         if (!this.data) return;
@@ -5838,10 +5843,17 @@ self.addEventListener('fetch', e => {
         const dateBox = document.getElementById('header-date-box');
         if (dateBox) {
           dateBox.classList.toggle('hidden', !isTeam);
-          dateBox.classList.toggle('lg:flex', isTeam);
+          dateBox.classList.toggle('flex', isTeam);
         }
         const dateInp = document.getElementById('global-date-input');
         if (dateInp) dateInp.value = this.workingDate;
+
+        const installBtn = document.getElementById('header-install-btn');
+        if (installBtn) {
+          const hideInstall = Boolean(this.pwa.isStandalone || this.isSimChild);
+          installBtn.classList.toggle('hidden', hideInstall);
+          installBtn.classList.toggle('flex', !hideInstall);
+        }
 
         const notifBtn = document.getElementById('header-notif-btn');
         if (notifBtn) notifBtn.classList.toggle('hidden', !isTeam);
@@ -5909,7 +5921,7 @@ self.addEventListener('fetch', e => {
           root.innerHTML = this.renderAdminWorkspace();
         }
 
-        if (this.tourState.active) {
+        if (this.tourState.active && typeof this.renderGuidedTourFloatingCoach === 'function') {
           this.renderGuidedTourFloatingCoach();
         }
 
