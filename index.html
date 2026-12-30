@@ -4093,9 +4093,73 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         } else if (this.adminSection === 'comisiones') {
           const year = Number(this.workingDate.split('-')[0]) || 2026;
           const pendingList = (this.data.valeRequests || []).filter(v => v.status === 'PENDIENTE');
-          sectionHtml = `<div class="space-y-5 text-xs">${pendingList.length ? `<div class="bg-amber-400/15 border border-amber-400/50 rounded-3xl p-4 space-y-2"><h4 class="font-display text-xl text-amber-400">SOLICITUDES DE VALE PENDIENTES</h4>${pendingList.map(v => { const b = this.getBarberById(v.barberId); return `<div class="p-3 rounded-xl bg-white dark:bg-bb-darkCard flex flex-wrap items-center justify-between gap-2"><div><b>${this.escape(b?.name || v.barberId)}</b> solicita <b>${formatCOP(v.amount)}</b> (${this.escape(v.method)}) · "${this.escape(v.reason)}"</div><div class="flex gap-2"><button onclick="app.resolveValeRequest('${v.id}', true)" class="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-black">✓ Aprobar</button><button onclick="app.resolveValeRequest('${v.id}', false)" class="px-3 py-1.5 rounded-xl bg-red-500/20 text-red-400 font-black">✕ Rechazar</button></div></div>`; }).join('')}</div>` : ''}<div class="grid md:grid-cols-12 gap-5"><div class="md:col-span-8 bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3"><h3 class="font-display text-2xl text-bb-teal dark:text-amber-400">NÓMINA MENSUAL (${MONTH_NAMES[this.adminMonth - 1]} ${year})</h3><div class="space-y-2.5">${(this.data.barbers || []).map(b => { const bm = this.computeMonthMetrics(year, this.adminMonth, b.id); const paid = (this.data.commissionPayments || []).filter(cp => cp.barberId === b.id && String(cp.date).startsWith(`${year}-${String(this.adminMonth).padStart(2, '0')}`)).reduce((acc, cp) => acc + (Number(cp.amount) || 0), 0); const pendingPay = bm.nomina - bm.vales - paid; return `<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-bb-darkBg border border-slate-200 dark:border-bb-darkBorder flex flex-wrap items-center justify-between gap-2"><div><div class="font-black text-sm">${this.escape(b.name)} (${b.commission || 60}%)</div><div class="text-slate-400">${bm.cortes} servicios · Prod: ${formatCOP(bm.ingresos)} · Vales: ${formatCOP(bm.vales)} · Pagado: ${formatCOP(paid)}</div></div><div class="text-right"><div class="text-[10px] text-slate-400 font-bold">Saldo por Pagar</div><div class="text-lg font-black text-emerald-400">${formatCOP(pendingPay)}</div></div></div>`; }).join('')}</div></div><form onsubmit="app.recordCommissionPayout(event)" class="md:col-span-4 bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3"><h3 class="font-display text-2xl text-emerald-400">💸 REGISTRAR PAGO NÓMINA</h3><select id="pay-barber-id" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold">${(this.data.barbers || []).map(b => `<option value="${b.id}">${this.escape(b.name)}</option>`).join('')}</select><input id="pay-amount" type="number" required placeholder="Valor pagado COP" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-black" /><select id="pay-method" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold"><option value="EFECTIVO">Efectivo</option><option value="DIGITAL">Digital</option></select><button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-black">Guardar Pago Comisión</button></form></div></div>`;
+          const comPeriodLabel = this.adminPeriod === 'diario'
+            ? `DIARIA (${formatHumanDate(this.workingDate)})`
+            : this.adminPeriod === 'semanal'
+              ? `SEMANAL (${formatHumanDate(this.adminWeekStart)} - ${formatHumanDate(this.adminWeekEnd)})`
+              : this.adminPeriod === 'anual'
+                ? `ANUAL (${year})`
+                : `MENSUAL (${MONTH_NAMES[this.adminMonth - 1].toUpperCase()} ${year})`;
+          sectionHtml = `<div class="space-y-5 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-bb-darkCard p-3.5 rounded-2xl border border-slate-200 dark:border-bb-darkBorder text-xs">
+              <div class="flex flex-wrap gap-1.5">
+                ${[{ id: 'diario', lbl: 'Diario' }, { id: 'semanal', lbl: 'Semanal' }, { id: 'mensual', lbl: 'Mensual' }, { id: 'anual', lbl: `Anual ${year}` }].map(p => `
+                  <button onclick="app.setAdminPeriod('${p.id}')" class="px-3 py-1.5 rounded-xl font-black ${this.adminPeriod === p.id ? 'bg-amber-400 text-slate-950' : 'bg-slate-100 dark:bg-bb-darkBg'}">${p.lbl}</button>
+                `).join('')}
+              </div>
+              <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                <select onchange="app.setAdminMonth(this.value)" class="flex-1 sm:flex-none min-w-0 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-bb-darkBg font-bold">
+                  ${MONTH_NAMES.map((mn, idx) => `<option value="${idx + 1}" ${this.adminMonth === idx + 1 ? 'selected' : ''}>${mn}</option>`).join('')}
+                </select>
+                <input type="date" value="${this.workingDate}" onchange="app.setAdminDayFromPicker(this.value)" title="Seleccionar día específico del año"
+                  class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-bb-darkBg border border-amber-400/40 font-bold text-amber-300 cursor-pointer" />
+              </div>
+            </div>
+            ${pendingList.length ? `<div class="bg-amber-400/15 border border-amber-400/50 rounded-3xl p-4 space-y-2"><h4 class="font-display text-xl text-amber-400">SOLICITUDES DE VALE PENDIENTES</h4>${pendingList.map(v => { const b = this.getBarberById(v.barberId); return `<div class="p-3 rounded-xl bg-white dark:bg-bb-darkCard flex flex-wrap items-center justify-between gap-2"><div><b>${this.escape(b?.name || v.barberId)}</b> solicita <b>${formatCOP(v.amount)}</b> (${this.escape(v.method)}) · "${this.escape(v.reason)}"</div><div class="flex gap-2"><button onclick="app.resolveValeRequest('${v.id}', true)" class="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 font-black">✓ Aprobar</button><button onclick="app.resolveValeRequest('${v.id}', false)" class="px-3 py-1.5 rounded-xl bg-red-500/20 text-red-400 font-black">✕ Rechazar</button></div></div>`; }).join('')}</div>` : ''}
+            <div class="grid md:grid-cols-12 gap-5">
+              <div class="md:col-span-8 bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3">
+                <h3 class="font-display text-2xl text-bb-teal dark:text-amber-400">NÓMINA ${this.escape(comPeriodLabel)}</h3>
+                <div class="space-y-2.5">${(this.data.barbers || []).map(b => {
+                  let bm, paid = 0;
+                  const allCps = (this.data.commissionPayments || []).filter(cp => cp.barberId === b.id);
+                  if (this.adminPeriod === 'diario') {
+                    bm = this.computeMetricsForRecords((this.data.records || []).filter(r => r.date === this.workingDate), b.id);
+                    paid = allCps.filter(cp => cp.date === this.workingDate).reduce((acc, cp) => acc + (Number(cp.amount) || 0), 0);
+                  } else if (this.adminPeriod === 'semanal') {
+                    bm = this.computeMetricsForRecords((this.data.records || []).filter(r => r.date >= this.adminWeekStart && r.date <= this.adminWeekEnd), b.id);
+                    paid = allCps.filter(cp => cp.date >= this.adminWeekStart && cp.date <= this.adminWeekEnd).reduce((acc, cp) => acc + (Number(cp.amount) || 0), 0);
+                  } else if (this.adminPeriod === 'anual') {
+                    bm = this.computeAnnualSummary(year, b.id).totals;
+                    paid = allCps.filter(cp => String(cp.date).startsWith(`${year}-`)).reduce((acc, cp) => acc + (Number(cp.amount) || 0), 0);
+                  } else {
+                    bm = this.computeMonthMetrics(year, this.adminMonth, b.id);
+                    paid = allCps.filter(cp => String(cp.date).startsWith(`${year}-${String(this.adminMonth).padStart(2, '0')}`)).reduce((acc, cp) => acc + (Number(cp.amount) || 0), 0);
+                  }
+                  const totalPaid = (Number(bm.vales) || 0) + paid;
+                  const pendingPay = (Number(bm.nomina) || 0) - totalPaid;
+                  return `<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-bb-darkBg border border-slate-200 dark:border-bb-darkBorder flex flex-wrap items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="font-black text-sm">${this.escape(b.name)} (${b.commission || 60}%)</div>
+                      <div class="text-slate-400">${bm.cortes} servicios · Prod: ${formatCOP(bm.ingresos)} · Com: ${formatCOP(bm.nomina)} · Vales: ${formatCOP(bm.vales)} · Pagos: ${formatCOP(paid)}</div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <div class="px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-right">
+                        <div class="text-[10px] text-emerald-400/90 font-bold">Ya Pagado</div>
+                        <div class="text-base font-black text-emerald-400">${formatCOP(totalPaid)}</div>
+                      </div>
+                      <div class="px-3 py-1.5 rounded-xl ${pendingPay > 0 ? 'bg-rose-500/15 border border-rose-500/40' : 'bg-slate-200/60 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700'} text-right">
+                        <div class="text-[10px] ${pendingPay > 0 ? 'text-rose-300' : 'text-slate-400'} font-bold">Por Pagar (Debo)</div>
+                        <div class="text-base font-black ${pendingPay > 0 ? 'text-rose-400' : 'text-slate-400'}">${formatCOP(pendingPay)}</div>
+                      </div>
+                    </div>
+                  </div>`;
+                }).join('')}</div>
+              </div>
+              <form onsubmit="app.recordCommissionPayout(event)" class="md:col-span-4 bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3"><h3 class="font-display text-2xl text-emerald-400">💸 REGISTRAR PAGO NÓMINA</h3><select id="pay-barber-id" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold">${(this.data.barbers || []).map(b => `<option value="${b.id}">${this.escape(b.name)}</option>`).join('')}</select><input id="pay-amount" type="number" required placeholder="Valor pagado COP" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-black" /><select id="pay-method" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-bb-darkBg border border-slate-300 dark:border-bb-darkBorder font-bold"><option value="EFECTIVO">Efectivo</option><option value="DIGITAL">Digital</option></select><button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-black">Guardar Pago Comisión</button></form>
+            </div>
+          </div>`;
         } else if (this.adminSection === 'inventario') {
-          sectionHtml = `<div class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3 text-xs"><div class="flex flex-wrap items-center justify-between gap-2"><h3 class="font-display text-2xl text-bb-teal dark:text-amber-400">INVENTARIO MEN SHOP</h3><button onclick="app.openProductSaleModal()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black shadow transition">🛍️ Registrar Venta Producto</button></div><div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">${(this.data.inventory || []).map(p => { const low = (Number(p.stock) || 0) <= (Number(p.minStock) || 3); return `<div class="p-4 rounded-2xl bg-slate-50 dark:bg-bb-darkBg border ${low ? 'border-amber-400' : 'border-slate-200 dark:border-bb-darkBorder'} flex items-center justify-between gap-2"><div class="min-w-0"><div class="font-black text-sm truncate">${this.escape(p.name)}</div><div class="text-cyan-400 font-bold">Venta: ${formatCOP(p.price)} · Costo: ${formatCOP(p.cost)}</div><div class="text-[11px] ${low ? 'text-amber-400 font-black' : 'text-slate-400'}">Stock actual: ${p.stock} uds</div></div><div class="flex items-center gap-1.5 shrink-0"><button onclick="app.openProductSaleModal('${p.id}')" class="px-2.5 h-8 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black">Vender</button><button onclick="app.adjustProductStock('${p.id}', -1)" class="w-8 h-8 rounded-xl bg-slate-200 dark:bg-bb-darkCard font-black">-</button><button onclick="app.adjustProductStock('${p.id}', 1)" class="w-8 h-8 rounded-xl bg-emerald-500 text-slate-950 font-black">+</button></div></div>`; }).join('')}</div></div>`;
+          sectionHtml = `<div class="bg-white dark:bg-bb-darkCard rounded-3xl p-4 sm:p-5 border border-slate-200 dark:border-bb-darkBorder space-y-3 text-xs"><div class="flex flex-wrap items-center justify-between gap-2"><h3 class="font-display text-2xl text-bb-teal dark:text-amber-400">INVENTARIO MEN SHOP</h3><button onclick="app.openProductSaleModal()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black shadow transition">🛍️ + Venta Producto</button></div><div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">${(this.data.inventory || []).map(p => { const low = (Number(p.stock) || 0) <= (Number(p.minStock) || 3); return `<div class="p-4 rounded-2xl bg-slate-50 dark:bg-bb-darkBg border ${low ? 'border-amber-400' : 'border-slate-200 dark:border-bb-darkBorder'} flex items-center justify-between gap-2"><div class="min-w-0"><div class="font-black text-sm truncate">${this.escape(p.name)}</div><div class="text-cyan-400 font-bold">Venta: ${formatCOP(p.price)} · Costo: ${formatCOP(p.cost)}</div><div class="text-[11px] ${low ? 'text-amber-400 font-black' : 'text-slate-400'}">Stock actual: ${p.stock} uds</div></div><div class="flex items-center gap-1.5 shrink-0"><button onclick="app.openProductSaleModal('${p.id}')" class="px-2.5 h-8 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 font-black text-[11px]">Vender</button><button onclick="app.adjustProductStock('${p.id}', -1)" class="w-8 h-8 rounded-xl bg-slate-200 dark:bg-bb-darkCard font-black">-</button><button onclick="app.adjustProductStock('${p.id}', 1)" class="w-8 h-8 rounded-xl bg-emerald-500 text-slate-950 font-black">+</button></div></div>`; }).join('')}</div></div>`;
         } else if (this.adminSection === 'crm') {
           sectionHtml = this.renderAdminCrmSection();
         } else if (this.adminSection === 'flex' && isSuper) {
@@ -4110,7 +4174,17 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               ${navCards.map(c => {
                 const active = this.adminSection === c.id;
-                return `<button id="admin-card-${c.id}" onclick="app.setAdminSection('${c.id}')" class="min-w-0 p-3.5 rounded-2xl border text-left transition ${active ? 'bg-amber-400/15 border-amber-400 ring-2 ring-amber-400/35' : 'bg-white dark:bg-bb-darkCard border-slate-200 dark:border-bb-darkBorder hover:border-cyan-400'}"><div class="flex items-center justify-between gap-1"><i data-lucide="${c.icon}" class="w-4 h-4 text-amber-500 shrink-0"></i>${c.badge ? `<span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black truncate">${this.escape(c.badge)}</span>` : ''}</div><div class="font-black text-xs sm:text-sm mt-2 truncate">${this.escape(c.title)}</div><div class="text-[11px] text-slate-400 truncate">${this.escape(c.sub)}</div></button>`;
+                return `
+                  <button id="admin-card-${c.id}" onclick="app.setAdminSection('${c.id}')"
+                    class="min-w-0 p-3.5 rounded-2xl border text-left transition ${active ? 'bg-amber-400/15 border-amber-400 ring-2 ring-amber-400/35' : 'bg-white dark:bg-bb-darkCard border-slate-200 dark:border-bb-darkBorder hover:border-cyan-400'}">
+                    <div class="flex items-center justify-between gap-1">
+                      <i data-lucide="${c.icon}" class="w-4 h-4 text-amber-500 shrink-0"></i>
+                      ${c.badge ? `<span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black truncate">${this.escape(c.badge)}</span>` : ''}
+                    </div>
+                    <div class="font-black text-xs sm:text-sm mt-2 truncate">${this.escape(c.title)}</div>
+                    <div class="text-[11px] text-slate-400 truncate">${this.escape(c.sub)}</div>
+                  </button>
+                `;
               }).join('')}
             </div>
             ${sectionHtml}
@@ -4131,14 +4205,31 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
         return `¡Hola {nombre}! 💈 En *${shop}* hace {dias} días no te vemos. Llevas *{sellos}/8 sellos* en tu Tarjeta VIP 💀✂️ (te faltan {faltan} para tu servicio gratis). ¿Te agendamos turno esta semana? 📍 ${addr}.`;
       },
 
-      setCrmSegment(seg) { this.crmState.segment = seg; this.crmState.templateKey = seg; this.crmState.customMessage = this.getDefaultCrmTemplate(seg); this.render(); },
-      setCrmSearch(val) { this.crmState.search = val || ''; this.render(); },
-      updateCrmTemplateText(val) { this.crmState.customMessage = val; },
+      setCrmSegment(seg) {
+        this.crmState.segment = seg;
+        this.crmState.templateKey = seg;
+        this.crmState.customMessage = this.getDefaultCrmTemplate(seg);
+        this.render();
+      },
+
+      setCrmSearch(val) {
+        this.crmState.search = val || '';
+        this.render();
+      },
+
+      updateCrmTemplateText(val) {
+        this.crmState.customMessage = val;
+      },
 
       buildCrmMessageForClient(client) {
         const days = daysBetweenISO(client.lastVisit, this.workingDate);
         const stamps = Number(client.stamps) || 0;
-        return String(this.crmState.customMessage || '').replace(/\{nombre\}/gi, client.name || 'Amigo').replace(/\{dias\}/gi, String(days)).replace(/\{sellos\}/gi, String(stamps)).replace(/\{faltan\}/gi, String(Math.max(0, 8 - stamps)));
+        const missing = Math.max(0, 8 - stamps);
+        return String(this.crmState.customMessage || '')
+          .replace(/\{nombre\}/gi, client.name || 'Amigo')
+          .replace(/\{dias\}/gi, String(days))
+          .replace(/\{sellos\}/gi, String(stamps))
+          .replace(/\{faltan\}/gi, String(missing));
       },
 
       sendCrmWhatsappOneClick(clientId) {
