@@ -2,7 +2,7 @@
 <html lang="es" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>BARBA BLANCA · Men Shop — Gestión Local & Reservas</title>
   <meta name="description" content="BARBA BLANCA · Men Shop — Reservas online, Tarjeta VIP 3D de 8 sellos y gestión integral de barbería." />
   <meta name="theme-color" content="#0F4C64" />
@@ -53,6 +53,7 @@
     html, body {
       max-width: 100%;
       overflow-x: hidden;
+      touch-action: pan-x pan-y;
     }
     body {
       font-family: 'Plus Jakarta Sans', sans-serif;
@@ -5928,6 +5929,13 @@ self.addEventListener('fetch', e => {
         if (window.lucide) window.lucide.createIcons();
       }
     };
+
+    document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
+    document.addEventListener('gesturechange', function (e) { e.preventDefault(); }, { passive: false });
+    document.addEventListener('gestureend', function (e) { e.preventDefault(); }, { passive: false });
+    document.addEventListener('touchmove', function (e) {
+      if (e.touches && e.touches.length > 1) e.preventDefault();
+    }, { passive: false });
 
     window.onload = function () {
       window.app.init();
