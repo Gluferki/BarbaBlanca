@@ -2779,6 +2779,11 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
                             <div class="font-display text-2xl tracking-wide text-amber-400 leading-none truncate">${this.escape(s.shopName)}</div>
                             <p class="text-xs font-extrabold text-white mt-1 truncate">${vipClient ? this.escape(vipClient.name) : 'CONSULTA TU CELULAR'}</p>
                             <p class="text-[11px] text-cyan-100 mt-1">Sellos actuales: <b class="text-amber-300">${stampsCount} / 8</b></p>
+                            <div class="mt-1.5 pt-1.5 border-t border-cyan-300/25 space-y-0.5 text-[10px] leading-tight text-cyan-50">
+                              <p class="truncate">👤 Nombre: <b class="text-white">${vipClient ? this.escape(vipClient.name) : 'Por consultar'}</b></p>
+                              <p class="truncate">📱 Celular: <b class="text-white">${vipClient && vipClient.phone ? this.escape(vipClient.phone) : 'Por consultar'}</b></p>
+                              <p class="truncate">🎂 Cumple: <b class="text-amber-300">${vipClient && vipClient.birthday ? this.escape(formatBirthdayHuman(vipClient.birthday) || vipClient.birthday) : 'Por registrar'}</b></p>
+                            </div>
                           </div>
                         </div>
                         <div class="text-[10px] text-cyan-100 flex justify-between gap-2">
@@ -2792,6 +2797,10 @@ select 'TABLA BARBABLANCA LISTA ✓' as estado;`;
                         <div class="flex items-center justify-between text-xs gap-2">
                           <span class="font-black text-amber-300 truncate">${vipClient ? this.escape(vipClient.name) : 'TARJETA VIP 8 SELLOS'}</span>
                           <span class="font-extrabold shrink-0">${stampsCount}/8 💀</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 text-[10px] leading-none text-cyan-100">
+                          <span class="truncate">👤 ${vipClient ? this.escape(vipClient.name) : 'Por consultar'} · 📱 ${vipClient && vipClient.phone ? this.escape(vipClient.phone) : '---'}</span>
+                          <span class="shrink-0 text-amber-200 font-bold">🎂 ${vipClient && vipClient.birthday ? this.escape(formatBirthdayHuman(vipClient.birthday) || vipClient.birthday) : 'Sin fecha'}</span>
                         </div>
                         <div class="grid grid-cols-4 gap-2 my-2">
                           ${Array.from({ length: 8 }, (_, idx) => {
