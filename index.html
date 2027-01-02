@@ -13,15 +13,23 @@
   <link id="pwa-manifest-link" rel="manifest" />
   <link id="pwa-favicon-link" rel="icon" type="image/png" />
   <link id="pwa-apple-icon-link" rel="apple-touch-icon" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script>
-    tailwind.config = {
+    // Desactiva automáticamente cualquier Service Worker (sw.js) antiguo que bloquee los estilos
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(function (regs) {
+        regs.forEach(function (reg) {
+          reg.unregister().then(function (ok) {
+            if (ok && !sessionStorage.getItem('bb_sw_cleaned')) {
+              sessionStorage.setItem('bb_sw_cleaned', '1');
+              window.location.reload();
+            }
+          });
+        });
+      }).catch(function () {});
+    }
+
+    // Configuración visual oficial de Barba Blanca con respaldo automático Multi-CDN
+    window.__bbTwConfig = {
       darkMode: 'class',
       theme: {
         extend: {
@@ -48,7 +56,53 @@
         }
       }
     };
+
+    window.__applyBbTwConfig = function () {
+      if (window.tailwind) {
+        window.tailwind.config = window.__bbTwConfig;
+      }
+    };
+
+    window.__bbTwFallbackRunning = false;
+    window.__loadBbTwFallback = function (idx) {
+      if (window.tailwind) { window.__applyBbTwConfig(); return; }
+      if (idx === 0) {
+        if (window.__bbTwFallbackRunning) return;
+        window.__bbTwFallbackRunning = true;
+      }
+      var fallbacks = [
+        'https://cdn.tailwindcss.com',
+        'https://unpkg.com/tailwindcss-cdn@3.4.10/tailwindcss.js'
+      ];
+      if (idx >= fallbacks.length) return;
+      var s = document.createElement('script');
+      s.src = fallbacks[idx];
+      s.onload = function () {
+        window.__applyBbTwConfig();
+        document.documentElement.setAttribute('data-tw-ready', '1');
+      };
+      s.onerror = function () { window.__loadBbTwFallback(idx + 1); };
+      document.head.appendChild(s);
+    };
+
+    setTimeout(function () {
+      if (!window.tailwind) window.__loadBbTwFallback(0);
+    }, 2500);
   </script>
+  <script src="https://cdn.jsdelivr.net/npm/tailwindcss-cdn@3.4.10/tailwindcss.js" onerror="window.__loadBbTwFallback(0)"></script>
+  <script>
+    if (window.tailwind) {
+      window.__applyBbTwConfig();
+    } else {
+      window.__loadBbTwFallback(0);
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js" onerror="(function(){var s=document.createElement('script');s.src='https://unpkg.com/lucide@latest';s.onload=function(){if(window.lucide)window.lucide.createIcons();};document.head.appendChild(s);})()"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" onerror="(function(){var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';document.head.appendChild(s);})()"></script>
   <style>
     html, body {
       max-width: 100%;
